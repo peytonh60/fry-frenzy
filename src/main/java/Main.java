@@ -3,17 +3,38 @@ package src.main.java;
 import javax.swing.*;
 
 import java.awt.*;
+import java.util.ArrayList;
 
 /**
  * Main class
  * Creates the SwingUtilities invoke later
  * Initializes the GamePanel object and adds sprites
  *
+ * Sets up a 30 second sidescrolling game: the seagull stays at x = 200 while
+ * obstacles, placed every 300 pixels in the world, scroll across the screen.
+ *
  * @author Purdue CS
  * @version April 10, 2026
  */
 
 public class Main {
+
+    // The seagull's fixed screen x position
+    private static final int SEAGULL_X = 200;
+    // The y position all obstacles are drawn at
+    private static final int OBSTACLE_Y = 400;
+    // Horizontal spacing between obstacles in world coordinates
+    private static final int SPACING = 300;
+    // How long the level scrolls for, in milliseconds
+    private static final int DURATION_MS = 30000;
+    // Scroll speed in pixels per second
+    private static final double SPEED = 100;
+
+    // Pool of obstacle images cycled through as the level is built
+    private static final String[] OBSTACLE_FILES = {"src/main/resources/obstacles/bench.png",
+            "src/main/resources/obstacles/lighthouse.png", "src/main/resources/obstacles/palm_tree.png",
+            "src/main/resources/obstacles/stand.png", "src/main/resources/obstacles/tree.png",
+            "src/main/resources/obstacles/umbrella.png"};
 
     // Main method for the program
     public static void main(String[] args) {
@@ -24,7 +45,8 @@ public class Main {
     /*
      * Declares the invokeLater()
      * Sets up the JFrame and GamePanel
-     * Adds sprites to the GamePanel
+     * Adds the seagull and scrolling obstacles to the GamePanel
+     * Starts a game timer that moves the obstacles for 30 seconds
      */
     private static void createGUI() {
         SwingUtilities.invokeLater(() -> {
@@ -34,10 +56,25 @@ public class Main {
             // Initialize GamePanel to be a dark green
             GamePanel panel = new GamePanel(Color.decode("#9adbdf"), Color.decode("#fff4ab"));
 
-            // Add 3 PixelSprites to the GamePanel
-            panel.addSprite(new PixelSprite("src/main/resources/seagull_frames/seagull_0.png", 200, 200));
-            panel.addSprite(new PixelSprite("src/main/resources/people/jared_frames/jared_0.png", 400, 400));
-            panel.addSprite(new PixelSprite("src/main/resources/items/fries.png", 400, 100));
+            // The seagull flies in place at x = 200 for the whole game
+            PixelSprite seagull = new PixelSprite("src/main/resources/seagull_frames/seagull_0.png",
+                    SEAGULL_X, 200);
+            panel.addSprite(seagull);
+
+            // Place an obstacle every 300 px in the world at y = 400.
+            // The world spans the total scroll distance (SPEED * 30s) plus one screen width.
+            int worldLength = (int) (SPEED * DURATION_MS / 1000.0) + frame.getWidth();
+            ArrayList<PixelSprite> obstacles = new ArrayList<>();
+            ArrayList<Double> obstacleWorldX = new ArrayList<>();
+            int fileIndex = 0;
+            for (int worldX = SPACING; worldX <= worldLength; worldX += SPACING) {
+                PixelSprite obstacle = new PixelSprite(OBSTACLE_FILES[fileIndex % OBSTACLE_FILES.length],
+                        worldX, OBSTACLE_Y);
+                panel.addSprite(obstacle);
+                obstacles.add(obstacle);
+                obstacleWorldX.add((double) worldX);
+                fileIndex++;
+            }
 
             // Set up the frame parameters and make visible
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -45,7 +82,22 @@ public class Main {
             frame.setLocationRelativeTo(null);
             frame.add(panel);
             frame.setVisible(true);
+
+            // Game loop: shift every obstacle left by the distance the camera has
+            // scrolled right, stopping after 30 seconds
+            long startTime = System.currentTimeMillis();
+            Timer gameTimer = new Timer(16, e -> {
+                long elapsed = System.currentTimeMillis() - startTime;
+                if (elapsed >= DURATION_MS) {
+                    ((Timer) e.getSource()).stop();
+                    return;
+                }
+                double camera = SPEED * elapsed / 1000.0;
+                for (int i = 0; i < obstacles.size(); i++) {
+                    obstacles.get(i).setX(obstacleWorldX.get(i) - camera);
+                }
+            });
+            gameTimer.start();
         });
     }
 }
-

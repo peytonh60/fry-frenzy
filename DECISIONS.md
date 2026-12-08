@@ -34,15 +34,16 @@ Tests:
 | Twist | Score saves over multiple rounds with an option to type in initials (arcade style). Press `E` to reach the end screen early. |
 
 ### Entry 1: Player and Screen
-Prompt(s):   what I asked (paste the key     prompt, or summarize)
+Prompt(s):   Create a sidescrolling game in Main using game panel. The game should scroll right for 30 seconds. The seagull should stay at x=200. Every 300 pxls in the x direction create an image sprite with an obstacle at y=400. The obstacles should move with the screen.
 
-Result:      ACCEPTED or REJECTED. What the diff changed, in 1–2 lines
+Result:     ACCEPTED. Added a setX method in PixelSprite. Created a game loop in Main.java so
+            obstacles shift with the scrolling screen. 
 
-Verified by: what I actually did (ran java Main.java, pressed the
-             keys, ran the test, watched the window) and what I saw
+Verified by: I ran java Main.java and watched the window. The screen scrolls the right direction.
+            The gull stays at the same x value and obstacles appear with the moving level.
 
-Went wrong:  nothing / scaffold flake / spec gap / knowledge gap /
-             capability limit. What you did next.
+Went wrong: Nothing went wrong. Next I am going to put the obstacles/people in arrays for 
+            each level and change a few values for appearance before prompting zoo for space bar events.
 
 ### Online Images 
 All sprites were created with [PiSKEL](https://www.piskelapp.com/)

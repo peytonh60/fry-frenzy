@@ -78,6 +78,11 @@ class PixelSprite implements Sprite {
         return this.x;
     }
 
+    // Method to set x value (used for scrolling obstacles)
+    public void setX(double newX) {
+        this.x = newX;
+    }
+
     // Method to get y value for draw
     @Override
     public double getY() {
