@@ -16,11 +16,13 @@ import java.util.ArrayList;
 class GamePanel extends JPanel {
     // A list that contains the sprites to be animated
     private final ArrayList<Sprite> sprites;
+    private Color groundColor;
 
-    public GamePanel(Color color) {
+    public GamePanel(Color color, Color groundColor) {
         sprites = new ArrayList<>();
         setFocusable(true);
         setBackground(color);
+        this.groundColor = groundColor;
 
         // Sets a basic time that calls repaint on a set interval
         new Timer(64, e -> {
@@ -38,6 +40,8 @@ class GamePanel extends JPanel {
         // This super call is required!
         super.paintComponent(g);
         // Loop through sprites and call draw on each
+        g.setColor(groundColor);
+        g.fillRect(0, 550, this.getWidth(), this.getHeight());
         for (Sprite s : sprites) {
             s.draw((Graphics2D) g, s.getX(), s.getY(), getWidth(), getHeight());
         }

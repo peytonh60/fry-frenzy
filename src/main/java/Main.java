@@ -29,16 +29,15 @@ public class Main {
     private static void createGUI() {
         SwingUtilities.invokeLater(() -> {
             // Initialize JFrame
-            JFrame frame = new JFrame("Sprite Example");
+            JFrame frame = new JFrame("Fry Frenzy");
 
             // Initialize GamePanel to be a dark green
-            GamePanel panel = new GamePanel(Color.decode("#2f7a30"));
+            GamePanel panel = new GamePanel(Color.decode("#9adbdf"), Color.decode("#fff4ab"));
 
             // Add 3 PixelSprites to the GamePanel
-            // Courtesy of Veronica Choulga
-            panel.addSprite(new PixelSprite("yellow_ducky.png", 200, 200));
-            panel.addSprite(new PixelSprite("horse_ducky.png", 400, 400));
-            panel.addSprite(new PixelSprite("train_character.png", 400, 100));
+            panel.addSprite(new PixelSprite("src/main/resources/seagull_frames/seagull_0.png", 200, 200));
+            panel.addSprite(new PixelSprite("src/main/resources/people/jared_frames/jared_0.png", 400, 400));
+            panel.addSprite(new PixelSprite("src/main/resources/items/fries.png", 400, 100));
 
             // Set up the frame parameters and make visible
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
