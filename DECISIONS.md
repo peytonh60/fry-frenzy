@@ -56,6 +56,31 @@ Verified by: I ran java Main.java and pressed the space bar. The gull moves as p
 Went wrong: Zoo Code did exactly as I asked. Now I need to fix the code so the gull cannot move 
             off screen. I also need to inverse the y directions.
 
+### Entry 3: People Walking
+Prompt(s):  Create a people sprite. There are five different sprites jeff, jill, jen, jared, and
+            joe. Each person has a folder with their own walking frames. Then, in Main, spawn people randomely on the ground. The people should appear to walk in animation but should also move with the scrolling screen. If the people overlap with an obstacle, the person should be in front. Spawn the people in random order and random x-spacing. The average x spacing should be 500 with a deviation of 250 pxl.
+
+Result:     ACCEPTED. Created a new class for the people sprites. Logic to spawn walkers is present
+            in main method. 
+
+Verified by: I ran java Main.java. The people appear in random order.
+
+Went wrong: The spacing and animation are great. I need to create an offset and resize the people
+            sprites. I may want to condense the game logic by creating helper methods. 
+
+### Entry 4: Collision Zone 
+Prompt(s): Create a variable called health count and set it to three. When the gull collides with a 
+           person or obstacle, health count decreases by one and the right most heart icon is replaced with an empty heart. If heath count goes to zero, the screen stops scrolling and a white box appears, centered in the middle of the screen, with text that says game over, and a button that says continue. Each sprite image has empty space around the edges, so I want the collision zone to be within the sprite by a certain margin.
+
+Result:  ACCEPTED. Added a variable to track health and display health at top of screen with
+         HeartSprite. Created default collision boundaries to the Sprite interface and implements collision events in PixelSprite, SeagullSprite, and PeopleSprite. GamePanel has a new method to check for collisions where, if triggered, the collider calls loseHealth() to decrease health count by 1. Zoo added a MouseListener in GamePanel for the "Game Over" screen.
+
+Verified by: I ran and tested java Main.java. The gull loses a heart when it gets near a person or
+             object. The heart icons change color when the player loses a heart. At three collisions, the "Game Over" button appears. The temporary "continue" button resets the game. 
+
+Went wrong: Since Zoo used rectangles for the collision zones, rounder obstacles like the umbrellas 
+            and objects with more empty space like the lighthouses, have collision zones that extend past the image. This causes the user to lose a heart when they have not yet collided with an object. I will need to adjust the zones for each image file.
+
 ### Online Images 
 All sprites were created with [PiSKEL](https://www.piskelapp.com/)
 The people are based on PiSKEL template by Fly

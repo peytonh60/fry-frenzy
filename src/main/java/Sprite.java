@@ -18,5 +18,15 @@ public interface Sprite {
     double getX();
 
     double getY();
+
+    /*
+     * Returns the sprite's current collision rectangle (already inset by the
+     * class' margin so the transparent padding around the artwork is excluded).
+     * Defaults to null for sprites that should not participate in collisions
+     * (e.g. the on-screen hearts).
+     */
+    default Rectangle getBounds() {
+        return null;
+    }
 }
 

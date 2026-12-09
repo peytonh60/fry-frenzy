@@ -23,12 +23,17 @@ class SeagullSprite implements Sprite {
     // Total number of wing-flap animation frames
     private static final int FRAME_COUNT = 8;
     // Downward acceleration added to the vertical velocity every frame
-    private static final double GRAVITY = 0.9;
+    private static final double GRAVITY = 3;
     // Maximum downward speed (terminal falling speed) in pixels per frame
-    private static final double MAX_FALL_SPEED = 7;
+    private static final double MAX_FALL_SPEED = 20;
     // Upward velocity given to the gull when it flaps (negative y is up).
     // With GRAVITY above, this produces a jump roughly FLAP_BOOST pixels tall.
-    private static final double FLAP_IMPULSE = 16;
+    private static final double FLAP_IMPULSE = 30;
+    // Pixels the collision rectangle is inset from each edge of the sprite, so
+    // the transparent border baked into the PNGs is not counted as a hit.
+    private static final int COLLISION_MARGIN = 18;
+    // The rectangle the sprite was last drawn into (screen coordinates)
+    private Rectangle lastBounds;
 
     // The wing-flap animation frames, loaded from the given directory
     private final BufferedImage[] frames = new BufferedImage[FRAME_COUNT];
@@ -72,6 +77,18 @@ class SeagullSprite implements Sprite {
     }
 
     /*
+     * Returns the gull to a starting position and clears its motion/animation
+     * state. Used when the game is restarted from the continue button.
+     */
+    public void reset(int x, int y) {
+        this.x = x;
+        this.y = y;
+        this.velocityY = 0;
+        this.flapping = false;
+        this.frameIndex = 0;
+    }
+
+    /*
      * Overrides interface draw method.
      * The seagull's position is self-managed, so the passed in x/y are ignored;
      * frameW/frameH give the on-screen bounds used to keep the gull visible.
@@ -93,11 +110,11 @@ class SeagullSprite implements Sprite {
 
         // Keep the gull on screen vertically. At the bottom edge it comes to
         // rest; at the top edge its upward motion is cancelled.
-        if (this.y > frameH - imgH) {
-            this.y = frameH - imgH;
+        if (this.y > frameH - imgH + 25) {
+            this.y = frameH - imgH + 25;
             this.velocityY = 0;
-        } else if (this.y < 0) {
-            this.y = 0;
+        } else if (this.y < -50) {
+            this.y = -50;
             if (this.velocityY < 0) {
                 this.velocityY = 0;
             }
@@ -122,6 +139,21 @@ class SeagullSprite implements Sprite {
 
         // Draw the image at the x/y location
         g.drawImage(current, (int) this.x, (int) this.y, imgW, imgH, null);
+        // Remember the drawn rectangle for collision checks
+        this.lastBounds = new Rectangle((int) this.x, (int) this.y, imgW, imgH);
+    }
+
+    /*
+     * Returns the gull's collision rectangle, inset by COLLISION_MARGIN on every
+     * side so the transparent border around the artwork does not trigger hits.
+     */
+    @Override
+    public Rectangle getBounds() {
+        if (lastBounds == null) {
+            return null;
+        }
+        return new Rectangle(lastBounds.x + COLLISION_MARGIN, lastBounds.y + COLLISION_MARGIN,
+                lastBounds.width - 2 * COLLISION_MARGIN, lastBounds.height - 2 * COLLISION_MARGIN);
     }
 
     // Method to get x value for draw
