@@ -29,7 +29,7 @@ class PeopleSprite implements Sprite {
     private static final double RESIZE = 0.9;
     // Pixels the collision rectangle is inset from each edge of the drawn image
     // so the transparent border baked into the PNGs is not counted as a hit.
-    private static final int COLLISION_MARGIN = 14;
+    private static final int COLLISION_MARGIN = 30;
     // The rectangle the sprite was last drawn into (screen coordinates)
     private Rectangle lastBounds;
 

@@ -43,7 +43,7 @@ class PixelSprite implements Sprite {
 
     // Pixels the collision rectangle is inset from each edge of the drawn image
     // so the transparent border baked into the PNGs is not counted as a hit.
-    private static final int COLLISION_MARGIN = 20;
+    private static final int COLLISION_MARGIN = 70;
     // The rectangle the sprite was last drawn into (screen coordinates)
     private Rectangle lastBounds;
 

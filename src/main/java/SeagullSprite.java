@@ -31,7 +31,7 @@ class SeagullSprite implements Sprite {
     private static final double FLAP_IMPULSE = 30;
     // Pixels the collision rectangle is inset from each edge of the sprite, so
     // the transparent border baked into the PNGs is not counted as a hit.
-    private static final int COLLISION_MARGIN = 18;
+    private static final int COLLISION_MARGIN = 40;
     // The rectangle the sprite was last drawn into (screen coordinates)
     private Rectangle lastBounds;
 
