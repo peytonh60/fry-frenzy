@@ -3,6 +3,8 @@ package src.main.java;
 import javax.swing.*;
 
 import java.awt.*;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 
 /**
@@ -24,17 +26,17 @@ public class Main {
     // The y position all obstacles are drawn at
     private static final int OBSTACLE_Y = 400;
     // Horizontal spacing between obstacles in world coordinates
-    private static final int SPACING = 300;
+    private static int SPACING = 300;
     // How long the level scrolls for, in milliseconds
     private static final int DURATION_MS = 30000;
     // Scroll speed in pixels per second
     private static final double SPEED = 100;
 
     // Pool of obstacle images cycled through as the level is built
-    private static final String[] OBSTACLE_FILES = {"src/main/resources/obstacles/bench.png",
-            "src/main/resources/obstacles/lighthouse.png", "src/main/resources/obstacles/palm_tree.png",
-            "src/main/resources/obstacles/stand.png", "src/main/resources/obstacles/tree.png",
-            "src/main/resources/obstacles/umbrella.png"};
+    private static final String[] LEVEL1_FILES = {"src/main/resources/obstacles/lighthouse.png", "src/main/resources/obstacles/palm_tree.png",
+            "src/main/resources/obstacles/stand.png","src/main/resources/obstacles/umbrella.png"};
+    private static final String[] LEVEL1_PEOPLE = {"src/main/resources/people/jared_frames", "src/main/resources/people/jill_frames",
+            "src/main/resources/people/jen_frames", "src/main/resources/people/jeff_frames", "src/main/resources/people/joe_frames"};
 
     // Main method for the program
     public static void main(String[] args) {
@@ -56,10 +58,23 @@ public class Main {
             // Initialize GamePanel to be a dark green
             GamePanel panel = new GamePanel(Color.decode("#9adbdf"), Color.decode("#fff4ab"));
 
-            // The seagull flies in place at x = 200 for the whole game
-            PixelSprite seagull = new PixelSprite("src/main/resources/seagull_frames/seagull_0.png",
+            // The seagull flies in place at x = 200 for the whole game. Its y
+            // value decreases with time, and pressing the space bar makes it
+            // flap its wings and increase its y value by 75 pixels.
+            SeagullSprite seagull = new SeagullSprite("src/main/resources/seagull_frames",
                     SEAGULL_X, 200);
             panel.addSprite(seagull);
+
+            // Listen for the space bar on the game panel to trigger a flap
+            panel.addKeyListener(new KeyAdapter() {
+                @Override
+                public void keyPressed(KeyEvent e) {
+                    if (e.getKeyCode() == KeyEvent.VK_SPACE) {
+                        seagull.flap();
+                    }
+                }
+            });
+            panel.requestFocusInWindow();
 
             // Place an obstacle every 300 px in the world at y = 400.
             // The world spans the total scroll distance (SPEED * 30s) plus one screen width.
@@ -68,7 +83,8 @@ public class Main {
             ArrayList<Double> obstacleWorldX = new ArrayList<>();
             int fileIndex = 0;
             for (int worldX = SPACING; worldX <= worldLength; worldX += SPACING) {
-                PixelSprite obstacle = new PixelSprite(OBSTACLE_FILES[fileIndex % OBSTACLE_FILES.length],
+                SPACING = 300 + (int) (Math.random() * 200);
+                PixelSprite obstacle = new PixelSprite(LEVEL1_FILES[fileIndex % LEVEL1_FILES.length],
                         worldX, OBSTACLE_Y);
                 panel.addSprite(obstacle);
                 obstacles.add(obstacle);

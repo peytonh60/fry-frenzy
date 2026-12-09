@@ -67,9 +67,7 @@ class PixelSprite implements Sprite {
 
         // Draw the image at the x/y location. The image size is defined by width and height
         g.drawImage(image, px, py, this.image.getWidth(), this.image.getHeight(), null);
-
-        // Increment the animation loop
-        this.animationStep += Math.max(1 * this.scale / 2, 1);
+        
     }
 
     // Method to get x value for draw

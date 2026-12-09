@@ -45,6 +45,17 @@ Verified by: I ran java Main.java and watched the window. The screen scrolls the
 Went wrong: Nothing went wrong. Next I am going to put the obstacles/people in arrays for 
             each level and change a few values for appearance before prompting zoo for space bar events.
 
+### Entry 2: Space Key Movement
+Prompt(s):   The y-value for the gull sprite should decrease with time. The gull should flap its wings (using the seagull_frames pngs) and increase its y value by 75 pxls when the space bar is pressed.
+
+Result:     ACCEPTED. Created a new class for the seagull sprite. The KeyAdapter methods are
+            located in Main. The seagull now flaps its wings when the space bar is pressed.
+
+Verified by: I ran java Main.java and pressed the space bar. The gull moves as prompted.
+
+Went wrong: Zoo Code did exactly as I asked. Now I need to fix the code so the gull cannot move 
+            off screen. I also need to inverse the y directions.
+
 ### Online Images 
 All sprites were created with [PiSKEL](https://www.piskelapp.com/)
 The people are based on PiSKEL template by Fly
