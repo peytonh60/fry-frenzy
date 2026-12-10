@@ -14,8 +14,6 @@ import java.io.IOException;
  * Each heart can be in a "filled" or "empty" state; when the player loses
  * health the GamePanel marks the rightmost hearts empty.
  *
- * @author Purdue CS
- * @version December 8, 2026
  */
 
 class HeartSprite implements Sprite {

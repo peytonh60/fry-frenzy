@@ -81,6 +81,18 @@ Verified by: I ran and tested java Main.java. The gull loses a heart when it get
 Went wrong: Since Zoo used rectangles for the collision zones, rounder obstacles like the umbrellas 
             and objects with more empty space like the lighthouses, have collision zones that extend past the image. This causes the user to lose a heart when they have not yet collided with an object. I will need to adjust the zones for each image file.
 
+### Entry 5 - Fry Distributions
+Prompt(s): Right now the fries are appearing in clusters. There are moments in the game with ten fries in one
+           group, and others where there are no fries at all. Add code so that the fries are more evenly distributed.
+Result: REJECTED. Zoo Code changed the fry settings from fully random x-positions to stratified, 
+        jitter-grid, sampling. I learned that jitter-grids are used to create organic-looking distributions. The code divides the world into equal slots and places one fry per slot with limited jitter. Rather than re-generating an x-value when it interferes with a collider, the new function slightly changes the value to prevent large gaps in placement. 
+
+Verified by: I ran and tested java Main.java. The new function placed fries everywhere. After a few plays I 
+             found that the random placement would cause frustration in comparing high scores as some of the locations are impossible to reach simultaneously. 
+
+Went wrong: The random locations of the obstacles and random locations of the fries make it difficult to
+            compare scores across games. Since I plan to build a score board, I decided to scrap the random x locations and place items at the same spots for each level.
+
 ### Online Images 
 All sprites were created with [PiSKEL](https://www.piskelapp.com/)
 The people are based on PiSKEL template by Fly

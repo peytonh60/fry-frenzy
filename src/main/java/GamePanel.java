@@ -29,6 +29,10 @@ class GamePanel extends JPanel {
     private Sprite player;
     // Sprites that can damage the player when overlapping it
     private final ArrayList<Sprite> colliders = new ArrayList<>();
+    // Collectible fries scattered through the world
+    private final ArrayList<FrySprite> fries = new ArrayList<>();
+    // The fries score counter, drawn on top of the world (top-right)
+    private FryCounterSprite fryCounter;
     // The health/heart display, drawn on top of the world
     private final ArrayList<HeartSprite> hearts = new ArrayList<>();
 
@@ -37,10 +41,23 @@ class GamePanel extends JPanel {
     // True once health reaches zero: scrolling stops and the overlay shows
     private boolean gameOver = false;
 
+    // True once the level timer expires: a white "level complete" screen shows
+    private boolean levelComplete = false;
+    // True once the final level finishes: the overlay reads "Victory!" instead
+    private boolean victory = false;
+    // The level number that was just completed (displayed on the overlay)
+    private int completedLevel = 0;
+    // The fry score to display on the level-complete overlay
+    private int completedScore = 0;
+
     // The on-screen rectangle of the "continue" button (screen coordinates)
     private Rectangle continueButton;
     // Called when the continue button is clicked while the game is over
     private Runnable onContinue;
+    // The on-screen rectangle of the "Next Level" button (screen coordinates)
+    private Rectangle nextLevelButton;
+    // Called when the next-level button is clicked while the overlay shows
+    private Runnable onNextLevel;
 
     // Geometry for the fixed row of hearts
     private static final int HEART_MARGIN_X = 20;
@@ -54,7 +71,7 @@ class GamePanel extends JPanel {
         setBackground(color);
         this.groundColor = groundColor;
 
-        // Handle clicks on the continue button
+        // Handle clicks on the continue and next-level buttons
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -63,22 +80,29 @@ class GamePanel extends JPanel {
                         onContinue.run();
                     }
                 }
+                if (levelComplete && nextLevelButton != null && nextLevelButton.contains(e.getPoint())) {
+                    if (onNextLevel != null) {
+                        onNextLevel.run();
+                    }
+                }
             }
         });
-        // Show a hand cursor while hovering the button
+        // Show a hand cursor while hovering either button
         addMouseMotionListener(new MouseAdapter() {
             @Override
             public void mouseMoved(MouseEvent e) {
-                boolean over = gameOver && continueButton != null && continueButton.contains(e.getPoint());
+                boolean over = (gameOver && continueButton != null && continueButton.contains(e.getPoint()))
+                        || (levelComplete && nextLevelButton != null && nextLevelButton.contains(e.getPoint()));
                 setCursor(over ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
                         : Cursor.getDefaultCursor());
             }
         });
 
-        // Sets a basic time that checks collisions and repaints on a set interval
+        // Sets a basic timer that checks collisions and repaints on a set interval
         new Timer(64, e -> {
-            if (!gameOver) {
+            if (!gameOver && !levelComplete) {
                 checkCollisions();
+                checkFries();
             }
             repaint();
         }).start();
@@ -99,9 +123,76 @@ class GamePanel extends JPanel {
         this.colliders.add(c);
     }
 
+    // Register a collectible fry in the world
+    public void addFry(FrySprite f) {
+        this.fries.add(f);
+    }
+
+    /*
+     * Build the fries score counter anchored to the top-right of the screen.
+     * startCount seeds the running total with the score carried over from the
+     * previous levels so the count accumulates across the whole game.
+     */
+    public void initFryCounter(String filename, int marginX, int screenY, int startCount) {
+        this.fryCounter = new FryCounterSprite(filename, marginX, screenY, startCount);
+    }
+
     // Provide a callback for the continue button
     public void setOnContinue(Runnable r) {
         this.onContinue = r;
+    }
+
+    // Provide a callback for the next-level button
+    public void setOnNextLevel(Runnable r) {
+        this.onNextLevel = r;
+    }
+
+    // Trigger the level-complete overlay with the given level number and score
+    public void showLevelComplete(int level, int score) {
+        levelComplete = true;
+        victory = false;
+        completedLevel = level;
+        completedScore = score;
+    }
+
+    /*
+     * Trigger the final overlay: same screen as a level complete, but titled
+     * "Victory!" with the total score and a "Play Again" button.
+     */
+    public void showVictory(int totalScore) {
+        levelComplete = true;
+        victory = true;
+        completedLevel = 0;
+        completedScore = totalScore;
+    }
+
+    public boolean isLevelComplete() {
+        return levelComplete;
+    }
+
+    // Set the background and ground colors (used when switching levels)
+    public void setColors(Color bg, Color ground) {
+        setBackground(bg);
+        this.groundColor = ground;
+    }
+
+    /*
+     * Remove every sprite, collider, and fry so the panel can be repopulated for
+     * the next level. The player reference and HUD elements (hearts, counter) are
+     * kept but their state is reset.
+     */
+    public void clearLevel() {
+        sprites.clear();
+        colliders.clear();
+        fries.clear();
+        player = null;
+        levelComplete = false;
+        victory = false;
+        gameOver = false;
+        completedLevel = 0;
+        completedScore = 0;
+        continueButton = null;
+        nextLevelButton = null;
     }
 
     // Build the fixed row of hearts at the top-left and set the health count
@@ -124,7 +215,39 @@ class GamePanel extends JPanel {
         for (HeartSprite h : hearts) {
             h.setEmpty(false);
         }
+        if (fryCounter != null) {
+            fryCounter.reset();
+        }
         healthCount = hearts.size();
+    }
+
+    /*
+     * Tests the player's collision rectangle against every uncollected fry. On
+     * the first overlap that fry is marked collected (starting its shake-and-
+     * disappear animation) and the score counter is incremented.
+     */
+    private void checkFries() {
+        if (player == null) {
+            return;
+        }
+        Rectangle pBounds = player.getBounds();
+        if (pBounds == null) {
+            return;
+        }
+        for (FrySprite f : fries) {
+            if (f.isCollected() || f.isGone()) {
+                continue;
+            }
+            Rectangle fBounds = f.getBounds();
+            if (fBounds != null && pBounds.intersects(fBounds)) {
+                f.collect();
+                if (fryCounter != null) {
+                    fryCounter.increment();
+                }
+                // Only count one fry per tick so the counter shakes once each
+                return;
+            }
+        }
     }
 
     /*
@@ -182,9 +305,19 @@ class GamePanel extends JPanel {
             h.draw(g2, h.getX(), h.getY(), getWidth(), getHeight());
         }
 
+        // Draw the fries score counter on top of the world (top-right)
+        if (fryCounter != null) {
+            fryCounter.draw(g2, fryCounter.getX(), fryCounter.getY(), getWidth(), getHeight());
+        }
+
         // Draw the game-over overlay if the player is out of health
         if (gameOver) {
             drawGameOver(g2);
+        }
+
+        // Draw the level-complete overlay if the timer expired
+        if (levelComplete) {
+            drawLevelComplete(g2);
         }
     }
 
@@ -228,6 +361,59 @@ class GamePanel extends JPanel {
         int labelX = btnX + (btnW - bfm.stringWidth(label)) / 2;
         int labelY = btnY + (btnH + bfm.getAscent() - bfm.getDescent()) / 2;
         g2.drawString(label, labelX, labelY);
+    }
+
+    /*
+     * Draws a full-screen white overlay with "Level N Complete!", the total fry
+     * score, and a "Next Level" button centered beneath the text.
+     */
+    private void drawLevelComplete(Graphics2D g2) {
+        int panelW = getWidth();
+        int panelH = getHeight();
+
+        // Full-screen white background
+        g2.setColor(Color.WHITE);
+        g2.fillRect(0, 0, panelW, panelH);
+
+        // "Level N Complete!" / "Victory!" title
+        g2.setColor(Color.BLACK);
+        g2.setFont(new Font("SansSerif", Font.BOLD, 36));
+        FontMetrics fm = g2.getFontMetrics();
+        String title = victory ? "Victory!" : "Level " + completedLevel + " Complete!";
+        int titleX = (panelW - fm.stringWidth(title)) / 2;
+        int titleY = panelH / 2 - 50;
+        g2.drawString(title, titleX, titleY);
+
+        // Score line
+        g2.setFont(new Font("SansSerif", Font.PLAIN, 24));
+        FontMetrics sfm = g2.getFontMetrics();
+        String scoreText = victory ? "Total score: " + completedScore
+                : "Fries collected: " + completedScore;
+        int scoreX = (panelW - sfm.stringWidth(scoreText)) / 2;
+        int scoreY = panelH / 2;
+        g2.drawString(scoreText, scoreX, scoreY);
+
+        // "Next Level" / "Play Again" button
+        String label = victory ? "Play Again" : "Next Level";
+        g2.setFont(new Font("SansSerif", Font.BOLD, 20));
+        FontMetrics bfm = g2.getFontMetrics();
+        int btnW = bfm.stringWidth(label) + 50;
+        int btnH = 40;
+        int btnX = (panelW - btnW) / 2;
+        int btnY = panelH / 2 + 40;
+        nextLevelButton = new Rectangle(btnX, btnY, btnW, btnH);
+
+        g2.setColor(new Color(60, 140, 60));
+        g2.fillRect(btnX, btnY, btnW, btnH);
+        g2.setColor(Color.WHITE);
+        int labelX = btnX + (btnW - bfm.stringWidth(label)) / 2;
+        int labelY = btnY + (btnH + bfm.getAscent() - bfm.getDescent()) / 2;
+        g2.drawString(label, labelX, labelY);
+    }
+
+    // Return the current fry count from the score counter (0 if not initialized)
+    public int getFryCount() {
+        return fryCounter != null ? fryCounter.getCount() : 0;
     }
 
     // Expose the colliders list so the game loop can prune off-screen entries
