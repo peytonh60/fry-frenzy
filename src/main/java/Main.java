@@ -139,8 +139,17 @@ public class Main {
             frame.add(panel);
             frame.setVisible(true);
 
-            // Start at level 1
-            buildLevel(panel, 1);
+            // Show the start screen first; the level only launches when the
+            // player clicks "Start". "How to Play" opens the rules overlay,
+            // and "Back" returns to the start screen.
+            panel.setOnStart(() -> {
+                panel.showStartScreen(false);
+                buildLevel(panel, 1);
+            });
+            panel.setOnBack(() -> {
+                panel.showRules(false);
+                panel.showStartScreen(true);
+            });
         });
     }
 
@@ -250,6 +259,18 @@ public class Main {
             fryWorldX.add((double) fryX[i]);
         }
 
+        // Place a fry 30px above each person's head
+        // Person image top is at PEOPLE_Y - 30; fry (50px tall) bottom should
+        // be 30px above that, so fry y = (PEOPLE_Y - 30) - 30 - 50
+        int fryAboveHeadY = (PEOPLE_Y - 30) - 30 - 50;
+        for (int i = 0; i < peopleX.length; i++) {
+            FrySprite fry = new FrySprite(FRIES_FILE, peopleX[i], fryAboveHeadY);
+            panel.addSprite(fry);
+            panel.addFry(fry);
+            fries.add(fry);
+            fryWorldX.add((double) peopleX[i]);
+        }
+
         // Place the three swooping crows at their fixed world-x positions (see
         // SpriteLocations.LEVELn_CROW_X). Each is a collider and scrolls left with
         // the world. A crow begins its dive when its screen x reaches SEAGULL_X plus
@@ -311,7 +332,7 @@ public class Main {
             long delta = now - lastTick[0];
             lastTick[0] = now;
 
-            if (panel.isGameOver() || panel.isLevelComplete()) {
+            if (panel.isGameOver() || panel.isLevelComplete() || panel.isShowingStartScreen()) {
                 return;
             }
             if (camera[0] >= speed * durationMs / 1000.0) {

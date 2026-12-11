@@ -31,7 +31,7 @@ class CrowSprite implements Sprite {
     private static final double RESIZE = 0.7;
     // Pixels the collision rectangle is inset from each edge so the transparent
     // border baked into the PNGs is not counted as a hit.
-    private static final int COLLISION_MARGIN = 60;
+    private static final int COLLISION_MARGIN = 50;
 
     // The crow makes one swoop: it enters from above the top of the screen
     // (off-screen; ENTER_Y is well above 0 so the crow starts fully hidden),

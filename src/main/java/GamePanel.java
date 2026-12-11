@@ -35,6 +35,9 @@ class GamePanel extends JPanel {
     private FryCounterSprite fryCounter;
     // The health/heart display, drawn on top of the world
     private final ArrayList<HeartSprite> hearts = new ArrayList<>();
+    // Decorative seagulls and crows flying across the start screen behind
+    // the title cloud
+    private final ArrayList<StartScreenBird> startBirds = new ArrayList<>();
 
     // Number of lives the player has left (starts at three)
     private int healthCount = 3;
@@ -58,6 +61,20 @@ class GamePanel extends JPanel {
     private Rectangle nextLevelButton;
     // Called when the next-level button is clicked while the overlay shows
     private Runnable onNextLevel;
+    // The on-screen rectangles of the start-screen buttons (screen coordinates)
+    private Rectangle startButton;
+    private Rectangle howToPlayButton;
+    // The on-screen rectangle of the "Back" button on the rules overlay
+    private Rectangle backButton;
+    // Called when the "Start" button is clicked on the start screen
+    private Runnable onStart;
+    // Called when the "Back" button is clicked on the rules overlay
+    private Runnable onBack;
+
+    // Start screen state: shown before the first level launches
+    private boolean showingStartScreen = true;
+    // Rules ("How to Play") overlay state
+    private boolean showingRules = false;
 
     // Geometry for the fixed row of hearts
     private static final int HEART_MARGIN_X = 20;
@@ -75,6 +92,24 @@ class GamePanel extends JPanel {
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
+                // Rules overlay: "OK" returns to the start screen (checked first
+                // so it takes precedence over the start screen underneath)
+                if (showingRules) {
+                    if (backButton != null && backButton.contains(e.getPoint()) && onBack != null) {
+                        onBack.run();
+                    }
+                    return;
+                }
+                // Start screen: "Start" and "How to Play"
+                if (showingStartScreen) {
+                    if (startButton != null && startButton.contains(e.getPoint()) && onStart != null) {
+                        onStart.run();
+                    } else if (howToPlayButton != null && howToPlayButton.contains(e.getPoint())) {
+                        showingRules = true;
+                        repaint();
+                    }
+                    return;
+                }
                 if (gameOver && continueButton != null && continueButton.contains(e.getPoint())) {
                     if (onContinue != null) {
                         onContinue.run();
@@ -87,12 +122,21 @@ class GamePanel extends JPanel {
                 }
             }
         });
-        // Show a hand cursor while hovering either button
+        // Show a hand cursor while hovering any active button
         addMouseMotionListener(new MouseAdapter() {
             @Override
             public void mouseMoved(MouseEvent e) {
-                boolean over = (gameOver && continueButton != null && continueButton.contains(e.getPoint()))
-                        || (levelComplete && nextLevelButton != null && nextLevelButton.contains(e.getPoint()));
+                Point p = e.getPoint();
+                boolean over = false;
+                if (showingRules) {
+                    over = backButton != null && backButton.contains(p);
+                } else if (showingStartScreen) {
+                    over = (startButton != null && startButton.contains(p))
+                            || (howToPlayButton != null && howToPlayButton.contains(p));
+                } else {
+                    over = (gameOver && continueButton != null && continueButton.contains(p))
+                            || (levelComplete && nextLevelButton != null && nextLevelButton.contains(p));
+                }
                 setCursor(over ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
                         : Cursor.getDefaultCursor());
             }
@@ -100,12 +144,42 @@ class GamePanel extends JPanel {
 
         // Sets a basic timer that checks collisions and repaints on a set interval
         new Timer(64, e -> {
-            if (!gameOver && !levelComplete) {
+            if (!showingStartScreen && !showingRules && !gameOver && !levelComplete) {
                 checkCollisions();
                 checkFries();
             }
             repaint();
         }).start();
+    }
+
+    // Provide a callback for the "Start" button on the start screen
+    public void setOnStart(Runnable r) {
+        this.onStart = r;
+    }
+
+    // Provide a callback for the "Back" button on the rules overlay
+    public void setOnBack(Runnable r) {
+        this.onBack = r;
+    }
+
+    // Show (or hide) the start screen
+    public void showStartScreen(boolean show) {
+        this.showingStartScreen = show;
+        if (show) {
+            this.showingRules = false;
+        }
+        repaint();
+    }
+
+    // Show (or hide) the "How to Play" rules overlay
+    public void showRules(boolean show) {
+        this.showingRules = show;
+        repaint();
+    }
+
+    // True while the start screen is visible (used to pause the game loop)
+    public boolean isShowingStartScreen() {
+        return showingStartScreen;
     }
 
     // Method to add sprites to the game panel
@@ -189,10 +263,16 @@ class GamePanel extends JPanel {
         levelComplete = false;
         victory = false;
         gameOver = false;
+        showingRules = false;
+        showingStartScreen = false;
         completedLevel = 0;
         completedScore = 0;
         continueButton = null;
         nextLevelButton = null;
+        startButton = null;
+        howToPlayButton = null;
+        backButton = null;
+        startBirds.clear();
     }
 
     // Build the fixed row of hearts at the top-left and set the health count
@@ -293,6 +373,22 @@ class GamePanel extends JPanel {
         // This super call is required!
         super.paintComponent(g);
         Graphics2D g2 = (Graphics2D) g;
+
+        // Rules overlay takes top precedence: draw the start screen behind it,
+        // then the popup on top
+        if (showingRules) {
+            if (showingStartScreen) {
+                drawStartScreen(g2);
+            }
+            drawRules(g2);
+            return;
+        }
+        // Start screen
+        if (showingStartScreen) {
+            drawStartScreen(g2);
+            return;
+        }
+
         // Loop through sprites and call draw on each
         g2.setColor(groundColor);
         g2.fillRect(0, 550, this.getWidth(), this.getHeight());
@@ -409,6 +505,186 @@ class GamePanel extends JPanel {
         int labelX = btnX + (btnW - bfm.stringWidth(label)) / 2;
         int labelY = btnY + (btnH + bfm.getAscent() - bfm.getDescent()) / 2;
         g2.drawString(label, labelX, labelY);
+    }
+
+    /*
+     * Draws a rounded-rectangle button with a centered label and returns its
+     * screen rectangle (stored on the matching field by the caller).
+     */
+    private void drawButton(Graphics2D g2, String label, int cx, int topY, int w, int h,
+                            Color fill, Color labelColor, Font font) {
+        int x = cx - w / 2;
+        g2.setFont(font);
+        g2.setColor(fill);
+        g2.fillRoundRect(x, topY, w, h, 16, 16);
+        g2.setColor(labelColor);
+        FontMetrics bfm = g2.getFontMetrics();
+        int labelX = x + (w - bfm.stringWidth(label)) / 2;
+        int labelY = topY + (h + bfm.getAscent() - bfm.getDescent()) / 2;
+        g2.drawString(label, labelX, labelY);
+    }
+
+    /*
+     * Draws the full-screen start screen: the "Fry Frenzy" title, a "Start"
+     * button, and a "How to Play" button. The buttons' screen rectangles are
+     * captured for hit-testing and cursor feedback.
+     */
+    private void drawStartScreen(Graphics2D g2) {
+        int panelW = getWidth();
+        int panelH = getHeight();
+
+        // Beach-themed background matching level 1
+        g2.setColor(Color.decode("#9adbdf"));
+        g2.fillRect(0, 0, panelW, panelH);
+        g2.setColor(Color.decode("#fff4ab"));
+        g2.fillRect(0, (int) (panelH * 0.72f), panelW, panelH);
+
+        // Decorative birds flying across the screen, behind the title cloud
+        // and above the ground
+        ensureStartBirds(panelW, panelH);
+        for (StartScreenBird b : startBirds) {
+            b.draw(g2, 0, 0, panelW, panelH);
+        }
+
+        // White cloud behind the title
+        int cloudW = 546;
+        int cloudH = 143;
+        int cloudX = (panelW - cloudW - 40) / 2;
+        int cloudTop = panelH / 2 - 110 - 87;
+        drawTitleCloud(g2, cloudX, cloudTop, cloudW, cloudH);
+
+        // Title
+        g2.setColor(Color.decode("#b5651d"));
+        g2.setFont(new Font("SansSerif", Font.BOLD, 64));
+        FontMetrics tm = g2.getFontMetrics();
+        String title = "Fry Frenzy";
+        int titleX = (panelW - tm.stringWidth(title)) / 2;
+        int titleY = panelH / 2 - 110;
+        g2.drawString(title, titleX, titleY);
+
+        // Subtitle
+        g2.setColor(Color.BLACK);
+        g2.setFont(new Font("SansSerif", Font.PLAIN, 22));
+        FontMetrics subM = g2.getFontMetrics();
+        String sub = "A seagull's snack run";
+        g2.drawString(sub, (panelW - subM.stringWidth(sub)) / 2, titleY + 40);
+
+        // "Start" button (green)
+        int startW = 220;
+        int startH = 56;
+        int startTop = panelH / 2;
+        drawButton(g2, "Start", panelW / 2, startTop, startW, startH,
+                new Color(60, 140, 60), Color.WHITE, new Font("SansSerif", Font.BOLD, 26));
+        startButton = new Rectangle(panelW / 2 - startW / 2, startTop, startW, startH);
+
+        // "How to Play" button (neutral gray)
+        int howW = 220;
+        int howH = 48;
+        int howTop = startTop + startH + 28;
+        drawButton(g2, "How to Play", panelW / 2, howTop, howW, howH,
+                new Color(120, 120, 120), Color.WHITE, new Font("SansSerif", Font.BOLD, 22));
+        howToPlayButton = new Rectangle(panelW / 2 - howW / 2, howTop, howW, howH);
+    }
+
+    /*
+     * Draws the "Rules" popup over the start screen, with a semi-opaque white
+     * panel listing the game rules and an "OK" button that dismisses it.
+     */
+    private void drawRules(Graphics2D g2) {
+        int panelW = getWidth();
+        int panelH = getHeight();
+
+        // Dim the screen behind the panel
+        g2.setColor(new Color(0, 0, 0, 130));
+        g2.fillRect(0, 0, panelW, panelH);
+
+        int boxW = 560;
+        int boxH = 360;
+        int boxX = (panelW - boxW) / 2;
+        int boxY = (panelH - boxH) / 2;
+
+        // White panel with a border
+        g2.setColor(Color.WHITE);
+        g2.fillRoundRect(boxX, boxY, boxW, boxH, 24, 24);
+        g2.setColor(new Color(60, 140, 60));
+        g2.drawRoundRect(boxX, boxY, boxW, boxH, 24, 24);
+
+        // Title
+        g2.setColor(new Color(60, 140, 60));
+        g2.setFont(new Font("SansSerif", Font.BOLD, 32));
+        FontMetrics tm = g2.getFontMetrics();
+        String title = "Rules";
+        int titleX = boxX + (boxW - tm.stringWidth(title)) / 2;
+        int titleY = boxY + 55;
+        g2.drawString(title, titleX, titleY);
+
+        // Rules
+        String[] rules = {
+            "Press SPACE to Flap",
+            "Avoid Obstacles",
+            "Collect Fries to Win"
+        };
+
+        g2.setColor(Color.BLACK);
+        g2.setFont(new Font("SansSerif", Font.PLAIN, 18));
+        FontMetrics rm = g2.getFontMetrics();
+        int y = boxY + 100;
+        int leftMargin = 40;
+        for (String rule : rules) {
+            g2.drawString("* " + rule, boxX + leftMargin, y);
+            y += rm.getHeight() + 10;
+        }
+
+        // "OK" button centered near the bottom of the panel
+        int okW = 180;
+        int okH = 48;
+        int okTop = boxY + boxH - okH - 24;
+        drawButton(g2, "OK", boxX + boxW / 2, okTop, okW, okH,
+                new Color(120, 120, 120), Color.WHITE, new Font("SansSerif", Font.BOLD, 22));
+        backButton = new Rectangle(boxX + boxW / 2 - okW / 2, okTop, okW, okH);
+    }
+
+    /*
+     * Populates the decorative start-screen flock once the panel is sized. A
+     * handful of seagulls fly in both directions, each with its own altitude
+     * band (from the top of the screen down to just above the ground line),
+     * wobble amplitude, and speed.
+     */
+    private void ensureStartBirds(int panelW, int panelH) {
+        if (!startBirds.isEmpty()) {
+            return;
+        }
+        int groundTop = (int) (panelH * 0.72f);
+        // Base altitudes span from the very top of the screen down to just
+        // above the ground line.
+        int minY = 0;
+        int maxY = groundTop - 140;
+        String seagulls = "src/main/resources/seagull_frames";
+        // (frame directory, start x, amplitude, px/tick, scale, flip)
+        startBirds.add(new StartScreenBird(seagulls, -80, minY, maxY, 18, 1.6, 0.7, false));
+        startBirds.add(new StartScreenBird(seagulls, panelW / 2, minY, maxY, 24, 2.3, 0.5, true));
+        startBirds.add(new StartScreenBird(seagulls, (int) (panelW * 0.75), minY, maxY, 14, 1.2, 0.85, false));
+    }
+
+    /*
+     * Draws a white puffy cloud built entirely from overlapping ovals covering
+     * the title area so the "Fry Frenzy" text sits on top of it. The top and
+     * bottom are each formed by rows of rounded lobes, so the silhouette is
+     * uniformly puffy with no flat edges.
+     */
+    private void drawTitleCloud(Graphics2D g2, int x, int y, int w, int h) {
+        g2.setColor(Color.WHITE);
+        // Top row of lobes (the puffy crown)
+        g2.fillOval(x, y + h / 4, w / 3, h * 3 / 4);
+        g2.fillOval(x + w / 6, y, w / 3, h * 2 / 3);
+        g2.fillOval(x + w / 3, y - h / 6, w / 2, h * 2 / 3);
+        g2.fillOval(x + w / 2, y + h / 4, w / 3, h * 2 / 3);
+        g2.fillOval(x + 2 * w / 3, y, w / 3, h * 2 / 3);
+        g2.fillOval(x + 5 * w / 6, y + h / 4, w / 3, h * 3 / 4);
+        // Bottom row of lobes (rounded base, no flat line)
+        g2.fillOval(x + w / 6, y + h / 2, w / 3, h / 2);
+        g2.fillOval(x + w / 3, y + h / 2 - 40, w / 2, h / 2 + 50);
+        g2.fillOval(x + 2 * w / 3, y + h / 2, w / 3, h / 2);
     }
 
     // Return the current fry count from the score counter (0 if not initialized)

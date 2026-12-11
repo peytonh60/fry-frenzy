@@ -40,9 +40,9 @@ public final class SpriteLocations {
      * ground (y = 550). The varying heights form a gentle wave so the trail looks
      * natural. Add or remove pairs together to change the count.
      */
-    public static final int[] FRY_X = {60, 260, 540, 820, 1120, 1420, 1740, 2040,
+    public static final int[] FRY_X = {820, 1120, 1420, 1740, 2040,
             2360, 2660, 2980, 3300, 3620, 3920, 4240, 4520};
-    public static final int[] FRY_Y = {150, 110, 170, 100, 150, 120, 185, 130,
+    public static final int[] FRY_Y = {100, 150, 120, 185, 130,
             95, 165, 120, 175, 105, 150, 120, 160};
 
     // ── Level 2 ──────────────────────────────────────────────────────────────
@@ -53,9 +53,9 @@ public final class SpriteLocations {
 
     public static final int[] LEVEL2_PEOPLE_X = {300, 760, 1300, 1860, 2400, 2960, 3500, 4060, 4540};
 
-    public static final int[] LEVEL2_FRY_X = {120, 380, 640, 920, 1200, 1500, 1800, 2120,
+    public static final int[] LEVEL2_FRY_X = {920, 1200, 1500, 1800, 2120,
             2440, 2760, 3060, 3380, 3700, 3980, 4300, 4580};
-    public static final int[] LEVEL2_FRY_Y = {120, 160, 100, 145, 170, 110, 155, 95,
+    public static final int[] LEVEL2_FRY_Y = {145, 170, 110, 155, 95,
             140, 180, 105, 150, 130, 165, 115, 140};
 
     // ── Level 3 ──────────────────────────────────────────────────────────────
@@ -66,9 +66,9 @@ public final class SpriteLocations {
 
     public static final int[] LEVEL3_PEOPLE_X = {240, 720, 1280, 1820, 2380, 2940, 3480, 4020, 4560};
 
-    public static final int[] LEVEL3_FRY_X = {80, 340, 600, 880, 1160, 1460, 1760, 2080,
+    public static final int[] LEVEL3_FRY_X = {880, 1160, 1460, 1760, 2080,
             2400, 2720, 3020, 3340, 3660, 3960, 4280, 4560, 4860};
-    public static final int[] LEVEL3_FRY_Y = {130, 170, 105, 150, 180, 110, 160, 95,
+    public static final int[] LEVEL3_FRY_Y = {150, 180, 110, 160, 95,
             145, 175, 100, 155, 125, 165, 115, 140, 90};
 
     // ── Crows ────────────────────────────────────────────────────────────────
