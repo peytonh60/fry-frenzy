@@ -27,6 +27,21 @@ open src/main/java/Main.java
 
 The main menu will open with the title "Fry Frenzy".
 
+## Testing
+
+The JUnit tests live in the flat [`junit-tests/`](junit-tests) directory and run
+without the GUI. From inside that directory:
+
+```bash
+cd junit-tests
+javac -cp junit-platform-console-standalone-1.14.3.jar *.java
+java -jar junit-platform-console-standalone-1.14.3.jar execute -cp . --scan-class-path
+```
+
+The tests cover the headless game logic (player physics, health, score counter,
+crow swoop) and the scoreboard. The scoreboard tests back up and restore
+[`junit-tests/scores.dat`](junit-tests/scores.dat), so the data is left unchanged.
+
 ## Help
 
 Two keys are built in to troubleshoot:
