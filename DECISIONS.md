@@ -2,7 +2,7 @@
 
 Peyton Holloway
 
-My extra feature records high scores with user initials over several plays. This is the right size because it does real work behind the scenes in saving progress across games. `Start` plays levels 1-3 consecutively. Score carries over and is recorded on the main page at victory or game over.
+My extra feature records high scores with user initials over several plays. This is the right size because it does real work behind the scenes in saving progress across games. `Start` plays levels 1-3 consecutively. Score carries over and is recorded on the main page at victory.
 
 Tests:
 1) The score page is still there when the program restarts 
@@ -26,10 +26,10 @@ Tests:
 
 | Requirement | Where to see it |
 | --- | --- |
-| Two kinds of opponents | (1) People walk on the ground with fries. (2) Crows will dive from the top of the screen to steal fries. |
-| Three kinds of things in the world | (1) Obstacles like towers or objects to fly over (2) fries to collect for points |
+| Two kinds of opponents | (1) People walk on the ground with fries. One person jumps each level. (2) Crows will dive from the top of the screen to steal fries. (3) Second level Sal the squirrel goes nuts throwing nuts. |
+| Three kinds of things in the world | (1) Obstacles like towers or objects to fly over (2) fries to collect for points (3) hearts spawn in the level for extra health |
 | Three stages | Levels 1 to 3. Press `N` to skip to the next level. |
-| Animation | The gull has a 7-frame flap. The crows flap and people get mad when a bird steals their fries. |
+| Animation | The gull has a 7-frame flap. The crows flap and people walk. |
 | Twist | Score saves over multiple rounds with an option to type in initials (arcade style). Press `E` to reach the end screen early. |
 
 ### Entry 1: Player and Screen
@@ -130,13 +130,14 @@ Prompt(s): Add a button on the start page that says "Scores." The scores page sh
 Result: ACCEPTED. Created Score.java and ScoreManager.java to handle scores over multiple rounds. Updated
         clearLevel in GamePanel.java to reset scores. 
 
-Verified by: I ran the game and played through the 3 levels. Victory prompted for my initials. I closed 
-             and reopened the app, and my score was on the score page. I asked my friend to play. Both initials showed on the scoreboard. My friend played again and only her highest score was on the board. 
+Verified by: I ran the game and played through the 3 levels. Victory prompted for my
+             initials. I closed and reopened the app, and my score was on the score page. I asked my friend to play. Both initials showed on the scoreboard. My friend played again and only her highest score was on the board. 
 
 Went wrong: Nothing went wrong. I need to add a way to go back to the start screen
             after Victory or Game Over. 
 
 ### Online Images 
 
-All sprites were created with [PiSKEL](https://www.piskelapp.com/)
+Sal the squirrel is from OpenGameArt by alizard
 The people are based on PiSKEL template by Fly
+All other sprites were created with [PiSKEL](https://www.piskelapp.com/)

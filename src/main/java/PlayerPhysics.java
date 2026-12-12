@@ -8,8 +8,6 @@ package src.main.java;
  * No window or graphics are required, so the rules can be tested directly.
  * {@link SeagullSprite} uses one of these to move the gull each draw tick.
  *
- * @author Purdue CS
- * @version December 12, 2026
  */
 
 public class PlayerPhysics {

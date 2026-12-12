@@ -8,8 +8,6 @@ package src.main.java;
  * game over — returns the total to that base so the earlier levels' scores
  * are not lost.
  *
- * @author Purdue CS
- * @version December 12, 2026
  */
 
 public class ScoreCounter {
@@ -27,6 +25,11 @@ public class ScoreCounter {
     // Add one to the total
     public void increment() {
         this.count++;
+    }
+
+    // Add several at once (e.g. the heart item's bonus when health is full)
+    public void add(int amount) {
+        this.count += amount;
     }
 
     // Current number of collected fries

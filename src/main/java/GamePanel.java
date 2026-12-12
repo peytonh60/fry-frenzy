@@ -16,8 +16,6 @@ import java.util.List;
  * between the player (seagull) and the world's obstacles/people, and the
  * "game over" overlay + continue button shown once health reaches zero.
  *
- * @author Purdue CS
- * @version December 9, 2026
  */
 
 class GamePanel extends JPanel {
@@ -31,6 +29,11 @@ class GamePanel extends JPanel {
     private final ArrayList<Sprite> colliders = new ArrayList<>();
     // Collectible fries scattered through the world
     private final ArrayList<FrySprite> fries = new ArrayList<>();
+    // The per-level collectible heart item (one per level, ~20 second mark)
+    private final ArrayList<HeartPickupSprite> heartPickups = new ArrayList<>();
+    // Nuts thrown by level-2 squirrels; self-animating projectiles that are
+    // culled once they leave the screen or strike the player.
+    private final ArrayList<NutSprite> nuts = new ArrayList<>();
     // The fries score counter, drawn on top of the world (top-right)
     private FryCounterSprite fryCounter;
     // The health/heart display, drawn on top of the world
@@ -177,6 +180,7 @@ class GamePanel extends JPanel {
             if (!showingStartScreen && !showingRules && !showingScores && !healthState.isGameOver() && !levelComplete) {
                 checkCollisions();
                 checkFries();
+                checkHeartPickups();
             }
             repaint();
         }).start();
@@ -230,6 +234,16 @@ class GamePanel extends JPanel {
     // Register a collectible fry in the world
     public void addFry(FrySprite f) {
         this.fries.add(f);
+    }
+
+    // Register the level's collectible heart item
+    public void addHeartPickup(HeartPickupSprite h) {
+        this.heartPickups.add(h);
+    }
+
+    // Register a squirrel-launched nut projectile to update, draw, and collide
+    public void addNut(NutSprite n) {
+        this.nuts.add(n);
     }
 
     /*
@@ -299,6 +313,8 @@ class GamePanel extends JPanel {
         sprites.clear();
         colliders.clear();
         fries.clear();
+        heartPickups.clear();
+        nuts.clear();
         player = null;
         levelComplete = false;
         victory = false;
@@ -373,6 +389,41 @@ class GamePanel extends JPanel {
     }
 
     /*
+     * Tests the player's collision rectangle against the level's heart item. On
+     * contact the heart plays its shake-and-disappear animation (like a fry) and
+     * the headless HeartPickup rules decide the effect: below full health the
+     * gull regains one heart (refilling the last emptied one); at full health
+     * the pickup is worth a bonus of extra fries instead.
+     */
+    private void checkHeartPickups() {
+        if (player == null) {
+            return;
+        }
+        Rectangle pBounds = player.getBounds();
+        if (pBounds == null) {
+            return;
+        }
+        for (HeartPickupSprite h : heartPickups) {
+            if (h.isCollected() || h.isGone()) {
+                continue;
+            }
+            Rectangle hBounds = h.getBounds();
+            if (hBounds != null && pBounds.intersects(hBounds)) {
+                h.collect();
+                if (HeartPickup.shouldHeal(healthState.getHealthCount(), healthState.getMaxHearts())) {
+                    int refilled = healthState.gainHealth();
+                    if (refilled >= 0 && refilled < hearts.size()) {
+                        hearts.get(refilled).setEmpty(false);
+                    }
+                } else if (fryCounter != null) {
+                    fryCounter.bonus(HeartPickup.BONUS_FRIES);
+                }
+                return;
+            }
+        }
+    }
+
+    /*
      * Tests the player's collision rectangle against every collider. On the
      * first overlap the player loses one life, the rightmost filled heart is
      * emptied, and the collider is removed so a single wide obstacle cannot
@@ -437,6 +488,11 @@ class GamePanel extends JPanel {
         for (Sprite s : sprites) {
             s.draw(g2, s.getX(), s.getY(), getWidth(), getHeight());
         }
+
+        // Advance, draw, and cull the squirrel nuts (and test them against the
+        // gull) on this repaint tick, right after the world sprites so each
+        // nut's current-frame bounds are used for the hit test.
+        updateAndDrawNuts(g2);
 
         // Draw the hearts on top of the world
         for (HeartSprite h : hearts) {
@@ -840,5 +896,44 @@ class GamePanel extends JPanel {
     // Expose the colliders list so the game loop can prune off-screen entries
     public List<Sprite> getColliders() {
         return colliders;
+    }
+
+    // Expose the player sprite so world sprites (e.g. squirrels) can aim at it
+    public Sprite getPlayer() {
+        return this.player;
+    }
+
+    /*
+     * True only while a level is actively being played: not on the start screen,
+     * rules, or scores overlay, and not paused on a game-over or level-complete
+     * overlay. Used by the squirrel to decide whether it may throw nuts.
+     */
+    public boolean isPlaying() {
+        return !showingStartScreen && !showingRules && !showingScores
+                && !healthState.isGameOver() && !levelComplete;
+    }
+
+    /*
+     * Advances, draws, and culls every active nut. Nut motion is driven by each
+     * nut's own draw() (wall-clock based), so this runs once per repaint tick.
+     * A nut that strikes the player deals one heart of damage and is removed
+     * immediately; collisions are skipped while the game-over / level-complete
+     * overlays are showing so a stray nut cannot drain health during a pause.
+     */
+    private void updateAndDrawNuts(Graphics2D g2) {
+        Rectangle pBounds = player != null ? player.getBounds() : null;
+        boolean active = !healthState.isGameOver() && !levelComplete;
+        for (int i = nuts.size() - 1; i >= 0; i--) {
+            NutSprite nut = nuts.get(i);
+            nut.draw(g2, nut.getX(), nut.getY(), getWidth(), getHeight());
+            if (nut.isAlive() && active && pBounds != null && nut.getBounds() != null
+                    && pBounds.intersects(nut.getBounds())) {
+                nut.kill();
+                loseHealth();
+            }
+            if (!nut.isAlive()) {
+                nuts.remove(i);
+            }
+        }
     }
 }

@@ -14,8 +14,6 @@ import java.io.IOException;
  * an object jumping under gravity, while playing a wing-flap animation using
  * the seagull frame images. The gull is kept inside the screen at all times.
  *
- * @author Purdue CS
- * @version December 8, 2026
  */
 
 class SeagullSprite implements Sprite {

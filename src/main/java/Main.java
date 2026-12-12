@@ -24,8 +24,6 @@ import java.util.ArrayList;
  * hand-placed world coordinate (stored in SpriteLocations), so the exact same
  * level layout appears on every playthrough.
  *
- * @author Purdue CS
- * @version December 10, 2026
  */
 
 public class Main {
@@ -89,10 +87,26 @@ public class Main {
     // shared by every crow in every level.
     private static final String CROW_FRAMES = "src/main/resources/crow_frames";
 
+    // Squirrel artwork (used in level 2). Squirrels stand in for two
+    // pedestrians and hurl a nut at the gull every two seconds.
+    private static final String SQUIRREL_FILE = "src/main/resources/sal_the_squirrel.png";
+    // Squirrels sit a little lower than the pedestrians (about 50px) so the
+    // cropped, transparent-background artwork rests correctly on the ground.
+    private static final int SQUIRREL_Y = PEOPLE_Y + 50;
+    // Indices into LEVEL2_PEOPLE_X that become squirrels instead of people.
+    // 1300 reaches the gull ~5s into level 2; 4540 (~19.7s) is the last
+    // pedestrian spot available within the level's 21-second runtime.
+    private static final int[] LEVEL2_SQUIRREL_INDICES = {2, 8};
+
     // Health display: three small hearts in a fixed horizontal row, top-left
     private static final String HEART_FILE = "src/main/resources/items/heart.png";
     private static final String EMPTY_HEART_FILE = "src/main/resources/items/empty_heart.png";
     private static final int HEART_COUNT = 3;
+
+    // When into each level (seconds) the collectible heart item appears. It
+    // replaces the fry trail spot nearest this mark, so it scrolls past the
+    // gull at roughly this time.
+    private static final double HEART_SPAWN_SECONDS = 20;
 
     // The collectible fries image, shared by every world fry and the counter.
     private static final String FRIES_FILE = "src/main/resources/items/fries.png";
@@ -126,12 +140,20 @@ public class Main {
             // exactly as designed, independent of window decorations.
             panel.setPreferredSize(new Dimension(800, 600));
 
-            // Listen for the space bar on the game panel to trigger a flap
+            // Listen for the space bar on the game panel to trigger a flap, plus
+            // two developer shortcuts: "N" skips ahead to the next level and "E"
+            // jumps straight to the victory screen (with its initials prompt).
+            // Both are disabled while the start screen (or its rules/scores
+            // overlays) is showing, since no level is active then.
             panel.addKeyListener(new KeyAdapter() {
                 @Override
                 public void keyPressed(KeyEvent e) {
                     if (e.getKeyCode() == KeyEvent.VK_SPACE && currentSeagull != null) {
                         currentSeagull.flap();
+                    } else if (e.getKeyCode() == KeyEvent.VK_N && !panel.isShowingStartScreen()) {
+                        skipToNextLevel(panel);
+                    } else if (e.getKeyCode() == KeyEvent.VK_E && !panel.isShowingStartScreen()) {
+                        triggerVictoryEarly(panel);
                     }
                 }
             });
@@ -185,6 +207,10 @@ public class Main {
     private static SeagullSprite currentSeagull;
     // The currently running level timer (stopped when returning to the menu)
     private static Timer currentGameTimer;
+    // The level number currently in play, kept in sync by buildLevel so the
+    // debug shortcuts (and the victory/next-level logic) always know where the
+    // player is, even after skipping levels early.
+    private static int currentLevel = 1;
 
     /*
      * Builds and launches the specified level number. Clears the panel, sets the
@@ -196,6 +222,7 @@ public class Main {
      */
     private static void buildLevel(GamePanel panel, int level) {
         panel.clearLevel();
+        currentLevel = level;
 
         // Determine colors and sprite data based on level number
         Color skyColor;
@@ -267,27 +294,69 @@ public class Main {
         ArrayList<PeopleSprite> people = new ArrayList<>();
         ArrayList<Double> peopleWorldX = new ArrayList<>();
         for (int i = 0; i < peopleX.length; i++) {
+            // In level 2, two of the pedestrian spots are occupied by
+            // nut-throwing squirrels instead of people (see below).
+            if (isSquirrelIndex(level, i)) {
+                continue;
+            }
             String folder = PEOPLE_FOLDERS[i % PEOPLE_FOLDERS.length];
             String trimmed = folder.endsWith("/") ? folder.substring(0, folder.length() - 1) : folder;
             String base = trimmed.substring(trimmed.lastIndexOf('/') + 1);
             String name = base.replace("_frames", "");
-            PeopleSprite person = new PeopleSprite(folder, name, peopleX[i], PEOPLE_Y);
+            // Joe is the one pedestrian who hops: he jumps ~75px every 2 seconds
+            PeopleSprite person = name.equals("joe")
+                    ? new JoeSprite(folder, name, peopleX[i], PEOPLE_Y)
+                    : new PeopleSprite(folder, name, peopleX[i], PEOPLE_Y);
             panel.addSprite(person);
             panel.addCollider(person);
             people.add(person);
             peopleWorldX.add((double) peopleX[i]);
         }
 
+        // Place the level-2 squirrels at the two replaced pedestrian spots.
+        // Each is a collider in its own right and, every two seconds, launches
+        // an arcing nut at the gull (see SquirrelSprite / NutSprite). They are
+        // scrolled with the world in the game loop below.
+        ArrayList<SquirrelSprite> squirrels = new ArrayList<>();
+        ArrayList<Double> squirrelWorldX = new ArrayList<>();
+        if (level == 2) {
+            for (int idx : LEVEL2_SQUIRREL_INDICES) {
+                SquirrelSprite squirrel = new SquirrelSprite(SQUIRREL_FILE,
+                        peopleX[idx], SQUIRREL_Y, panel);
+                panel.addSprite(squirrel);
+                panel.addCollider(squirrel);
+                squirrels.add(squirrel);
+                squirrelWorldX.add((double) peopleX[idx]);
+            }
+        }
+
         // Place collectible fries
         ArrayList<FrySprite> fries = new ArrayList<>();
         ArrayList<Double> fryWorldX = new ArrayList<>();
+        // The heart item replaces the fry whose world-x is closest to the
+        // 20-second mark of this level, so it arrives on the gull at about
+        // that time (levels shorter than 20s put it at their last fry spot).
+        double heartTargetX = HeartPickup.worldX(SEAGULL_X, speed, HEART_SPAWN_SECONDS);
+        int heartIndex = 0;
+        for (int i = 1; i < fryX.length; i++) {
+            if (Math.abs(fryX[i] - heartTargetX) < Math.abs(fryX[heartIndex] - heartTargetX)) {
+                heartIndex = i;
+            }
+        }
         for (int i = 0; i < fryX.length; i++) {
+            if (i == heartIndex) {
+                continue; // this fry's spot becomes the heart item
+            }
             FrySprite fry = new FrySprite(FRIES_FILE, fryX[i], fryY[i]);
             panel.addSprite(fry);
             panel.addFry(fry);
             fries.add(fry);
             fryWorldX.add((double) fryX[i]);
         }
+        HeartPickupSprite heartItem = new HeartPickupSprite(HEART_FILE, fryX[heartIndex], fryY[heartIndex]);
+        panel.addSprite(heartItem);
+        panel.addHeartPickup(heartItem);
+        final double heartWorldX = fryX[heartIndex];
 
         // Place a fry 30px above each person's head
         // Person image top is at PEOPLE_Y - 30; fry (50px tall) bottom should
@@ -348,11 +417,11 @@ public class Main {
         // button reads "Play Again": it clears the carried-over score and
         // restarts the whole game from level 1.
         panel.setOnNextLevel(() -> {
-            if (level >= TOTAL_LEVELS) {
+            if (currentLevel >= TOTAL_LEVELS) {
                 // Prompt for initials and save the score
                 String input = JOptionPane.showInputDialog(
                         panel, "Enter your initials (3 letters):",
-                        "Game Over", JOptionPane.PLAIN_MESSAGE);
+                        "Victory!", JOptionPane.PLAIN_MESSAGE);
                 if (input != null && !input.trim().isEmpty()) {
                     String initials = input.trim().substring(0, Math.min(3, input.trim().length())).toUpperCase();
                     ScoreManager.addScore(initials, carriedScore);
@@ -360,7 +429,7 @@ public class Main {
                 carriedScore = 0;
                 buildLevel(panel, 1);
             } else {
-                buildLevel(panel, level + 1);
+                buildLevel(panel, currentLevel + 1);
             }
         });
 
@@ -392,13 +461,68 @@ public class Main {
             for (int i = 0; i < people.size(); i++) {
                 people.get(i).setX(peopleWorldX.get(i) - camera[0]);
             }
+            for (int i = 0; i < squirrels.size(); i++) {
+                squirrels.get(i).setX(squirrelWorldX.get(i) - camera[0]);
+            }
             for (int i = 0; i < fries.size(); i++) {
                 fries.get(i).setX(fryWorldX.get(i) - camera[0]);
             }
+            heartItem.setX(heartWorldX - camera[0]);
             for (int i = 0; i < crows.size(); i++) {
                 crows.get(i).setX(crowWorldX.get(i) - camera[0]);
             }
         });
         currentGameTimer.start();
+    }
+
+    /*
+     * Developer shortcut bound to "N": skip straight to the next level. The
+     * current level's fry count is banked into carriedScore so it carries over,
+     * exactly as if the level's timer had expired. If the player is already on
+     * the final level, this jumps to the victory screen instead (so there is
+     * always a sensible next step).
+     */
+    private static void skipToNextLevel(GamePanel panel) {
+        if (currentGameTimer != null) {
+            currentGameTimer.stop();
+        }
+        carriedScore = panel.getFryCount();
+        if (currentLevel >= TOTAL_LEVELS) {
+            triggerVictoryEarly(panel);
+            return;
+        }
+        buildLevel(panel, currentLevel + 1);
+        panel.repaint();
+    }
+
+    /*
+     * Developer shortcut bound to "E": jump to the victory screen from any
+     * level. Banks the current fry count as the total score, marks the game as
+     * being on the final level (so the victory overlay's "Play Again" and
+     * "Return to Menu" both run the initials prompt and save the score), and
+     * shows the victory overlay.
+     */
+    private static void triggerVictoryEarly(GamePanel panel) {
+        if (currentGameTimer != null) {
+            currentGameTimer.stop();
+        }
+        carriedScore = panel.getFryCount();
+        currentLevel = TOTAL_LEVELS;
+        panel.showVictory(carriedScore);
+        panel.repaint();
+    }
+
+    // True if, for this level, the pedestrian at index i should be replaced by
+    // a squirrel. Only level 2 substitutes pedestrians with squirrels.
+    private static boolean isSquirrelIndex(int level, int i) {
+        if (level != 2) {
+            return false;
+        }
+        for (int idx : LEVEL2_SQUIRREL_INDICES) {
+            if (idx == i) {
+                return true;
+            }
+        }
+        return false;
     }
 }

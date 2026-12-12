@@ -12,8 +12,6 @@ package src.main.java;
  * y is the screen-space top of the sprite, so smaller y is higher in the sky and
  * the ground line sits at y = 550.
  *
- * @author Purdue CS
- * @version December 10, 2026
  */
 
 public final class SpriteLocations {

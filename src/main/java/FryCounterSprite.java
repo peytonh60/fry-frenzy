@@ -19,8 +19,6 @@ import java.io.IOException;
  * as visual feedback that a fry was just collected. The shake then stops and
  * the icon returns to rest; the running total stays visible.
  *
- * @author Purdue CS
- * @version December 9, 2026
  */
 
 class FryCounterSprite implements Sprite {
@@ -72,6 +70,13 @@ class FryCounterSprite implements Sprite {
     // Add one to the total and start the shake feedback
     public void increment() {
         counter.increment();
+        shaking = true;
+        shakeTick = 0;
+    }
+
+    // Add several at once (the heart item's fry bonus) and start the shake
+    public void bonus(int amount) {
+        counter.add(amount);
         shaking = true;
         shakeTick = 0;
     }

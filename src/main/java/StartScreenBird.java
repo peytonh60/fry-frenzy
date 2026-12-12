@@ -18,8 +18,6 @@ import java.util.Random;
  * wing-flap frame set as its in-game counterpart. It is purely cosmetic and
  * never participates in collision detection.
  *
- * @author Purdue CS
- * @version December 11, 2026
  */
 
 class StartScreenBird implements Sprite {

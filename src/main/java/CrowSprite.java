@@ -19,8 +19,6 @@ import java.io.IOException;
  * eight crow_*.png frames and acts as a collider: the player loses health on
  * contact (until the crow has flown away).
  *
- * @author Purdue CS
- * @version December 10, 2026
  */
 
 class CrowSprite implements Sprite {

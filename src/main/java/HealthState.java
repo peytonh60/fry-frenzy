@@ -7,8 +7,6 @@ package src.main.java;
  * heart is gone. reset() restores a full set of hearts and clears the
  * game-over flag (used by the "Continue" button and level restarts).
  *
- * @author Purdue CS
- * @version December 12, 2026
  */
 
 public class HealthState {
@@ -39,6 +37,22 @@ public class HealthState {
             this.gameOver = true;
         }
         return emptied;
+    }
+
+    /*
+     * Restore one heart (a picked-up heart item). The rightmost empty heart is
+     * refilled — the same heart the most recent loseHealth() emptied — so a
+     * pickup undoes the most recent damage.
+     *
+     * @return the index of the heart that was just refilled, or -1 if the
+     *         player was already at full health
+     */
+    public int gainHealth() {
+        if (this.healthCount >= this.maxHearts) {
+            return -1;
+        }
+        this.healthCount++;
+        return this.healthCount - 1;
     }
 
     // Restore all hearts and clear the game-over flag

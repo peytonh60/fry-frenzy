@@ -8,8 +8,6 @@ package src.main.java;
  * then dives down to a fixed floor and back up in a half-sine, and stays
  * gone once the swoop completes.
  *
- * @author Purdue CS
- * @version December 12, 2026
  */
 
 public class CrowSwoop {

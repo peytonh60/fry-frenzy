@@ -15,8 +15,6 @@ import java.io.IOException;
  * are added to the panel after the obstacles so they are drawn in front when
  * they overlap.
  *
- * @author Purdue CS
- * @version December 8, 2026
  */
 
 class PeopleSprite implements Sprite {
