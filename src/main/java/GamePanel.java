@@ -39,10 +39,9 @@ class GamePanel extends JPanel {
     // the title cloud
     private final ArrayList<StartScreenBird> startBirds = new ArrayList<>();
 
-    // Number of lives the player has left (starts at three)
-    private int healthCount = 3;
-    // True once health reaches zero: scrolling stops and the overlay shows
-    private boolean gameOver = false;
+    // The headless life rules (three hearts; game over at zero). The on-screen
+    // hearts mirror this state via setEmpty().
+    private final HealthState healthState = new HealthState(3);
 
     // True once the level timer expires: a white "level complete" screen shows
     private boolean levelComplete = false;
@@ -61,21 +60,25 @@ class GamePanel extends JPanel {
     private Rectangle nextLevelButton;
     // Called when the next-level button is clicked while the overlay shows
     private Runnable onNextLevel;
+    // The on-screen rectangle of the "Return to Menu" button (screen coordinates)
+    private Rectangle returnToMenuButton;
+    // Called when the return-to-menu button is clicked on an overlay
+    private Runnable onReturnToMenu;
     // The on-screen rectangles of the start-screen buttons (screen coordinates)
     private Rectangle startButton;
     private Rectangle howToPlayButton;
-    // The on-screen rectangle of the "Back" button on the rules overlay
+    private Rectangle scoresButton;
     private Rectangle backButton;
-    // Called when the "Start" button is clicked on the start screen
     private Runnable onStart;
-    // Called when the "Back" button is clicked on the rules overlay
     private Runnable onBack;
 
     // Start screen state: shown before the first level launches
     private boolean showingStartScreen = true;
     // Rules ("How to Play") overlay state
     private boolean showingRules = false;
-
+    // Scores overlay state
+    private boolean showingScores = false;
+    
     // Geometry for the fixed row of hearts
     private static final int HEART_MARGIN_X = 20;
     private static final int HEART_MARGIN_Y = 20;
@@ -100,6 +103,13 @@ class GamePanel extends JPanel {
                     }
                     return;
                 }
+                if (showingScores) {
+                    if (backButton != null && backButton.contains(e.getPoint()) && onBack != null) {
+                        showingScores = false;
+                        repaint();
+                    }
+                    return;
+                }
                 // Start screen: "Start" and "How to Play"
                 if (showingStartScreen) {
                     if (startButton != null && startButton.contains(e.getPoint()) && onStart != null) {
@@ -107,17 +117,32 @@ class GamePanel extends JPanel {
                     } else if (howToPlayButton != null && howToPlayButton.contains(e.getPoint())) {
                         showingRules = true;
                         repaint();
+                    } else if (scoresButton != null && scoresButton.contains(e.getPoint())) {
+                        showingScores = true;
+                        repaint();
                     }
                     return;
                 }
-                if (gameOver && continueButton != null && continueButton.contains(e.getPoint())) {
-                    if (onContinue != null) {
-                        onContinue.run();
+                if (healthState.isGameOver()) {
+                    if (continueButton != null && continueButton.contains(e.getPoint())) {
+                        if (onContinue != null) {
+                            onContinue.run();
+                        }
+                    } else if (returnToMenuButton != null && returnToMenuButton.contains(e.getPoint())) {
+                        if (onReturnToMenu != null) {
+                            onReturnToMenu.run();
+                        }
                     }
                 }
-                if (levelComplete && nextLevelButton != null && nextLevelButton.contains(e.getPoint())) {
-                    if (onNextLevel != null) {
-                        onNextLevel.run();
+                if (levelComplete) {
+                    if (nextLevelButton != null && nextLevelButton.contains(e.getPoint())) {
+                        if (onNextLevel != null) {
+                            onNextLevel.run();
+                        }
+                    } else if (returnToMenuButton != null && returnToMenuButton.contains(e.getPoint())) {
+                        if (onReturnToMenu != null) {
+                            onReturnToMenu.run();
+                        }
                     }
                 }
             }
@@ -130,12 +155,17 @@ class GamePanel extends JPanel {
                 boolean over = false;
                 if (showingRules) {
                     over = backButton != null && backButton.contains(p);
+                } else if (showingScores) {
+                    over = backButton != null && backButton.contains(p);
                 } else if (showingStartScreen) {
                     over = (startButton != null && startButton.contains(p))
-                            || (howToPlayButton != null && howToPlayButton.contains(p));
+                            || (howToPlayButton != null && howToPlayButton.contains(p))
+                            || (scoresButton != null && scoresButton.contains(p));
                 } else {
-                    over = (gameOver && continueButton != null && continueButton.contains(p))
-                            || (levelComplete && nextLevelButton != null && nextLevelButton.contains(p));
+                    over = (healthState.isGameOver() && ((continueButton != null && continueButton.contains(p))
+                            || (returnToMenuButton != null && returnToMenuButton.contains(p))))
+                            || (levelComplete && ((nextLevelButton != null && nextLevelButton.contains(p))
+                            || (returnToMenuButton != null && returnToMenuButton.contains(p))));
                 }
                 setCursor(over ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
                         : Cursor.getDefaultCursor());
@@ -144,7 +174,7 @@ class GamePanel extends JPanel {
 
         // Sets a basic timer that checks collisions and repaints on a set interval
         new Timer(64, e -> {
-            if (!showingStartScreen && !showingRules && !gameOver && !levelComplete) {
+            if (!showingStartScreen && !showingRules && !showingScores && !healthState.isGameOver() && !levelComplete) {
                 checkCollisions();
                 checkFries();
             }
@@ -221,6 +251,11 @@ class GamePanel extends JPanel {
         this.onNextLevel = r;
     }
 
+    // Provide a callback for the return-to-menu button
+    public void setOnReturnToMenu(Runnable r) {
+        this.onReturnToMenu = r;
+    }
+
     // Trigger the level-complete overlay with the given level number and score
     public void showLevelComplete(int level, int score) {
         levelComplete = true;
@@ -244,6 +279,11 @@ class GamePanel extends JPanel {
         return levelComplete;
     }
 
+    // True while the victory overlay (after the final level) is showing
+    public boolean isVictory() {
+        return levelComplete && victory;
+    }
+
     // Set the background and ground colors (used when switching levels)
     public void setColors(Color bg, Color ground) {
         setBackground(bg);
@@ -262,15 +302,18 @@ class GamePanel extends JPanel {
         player = null;
         levelComplete = false;
         victory = false;
-        gameOver = false;
+        healthState.reset();
         showingRules = false;
         showingStartScreen = false;
+        showingScores = false;
         completedLevel = 0;
         completedScore = 0;
         continueButton = null;
         nextLevelButton = null;
+        returnToMenuButton = null;
         startButton = null;
         howToPlayButton = null;
+        scoresButton = null;
         backButton = null;
         startBirds.clear();
     }
@@ -278,7 +321,7 @@ class GamePanel extends JPanel {
     // Build the fixed row of hearts at the top-left and set the health count
     public void initHealth(String heartFile, String emptyFile, int count) {
         hearts.clear();
-        healthCount = count;
+        healthState.reset();
         for (int i = 0; i < count; i++) {
             int hx = HEART_MARGIN_X + i * (HEART_SIZE + HEART_GAP);
             hearts.add(new HeartSprite(heartFile, emptyFile, hx, HEART_MARGIN_Y));
@@ -286,19 +329,18 @@ class GamePanel extends JPanel {
     }
 
     public boolean isGameOver() {
-        return gameOver;
+        return healthState.isGameOver();
     }
 
     // Reset all health/collision state so the level can be replayed
     public void resetGame() {
-        gameOver = false;
+        healthState.reset();
         for (HeartSprite h : hearts) {
             h.setEmpty(false);
         }
         if (fryCounter != null) {
             fryCounter.reset();
         }
-        healthCount = hearts.size();
     }
 
     /*
@@ -356,15 +398,10 @@ class GamePanel extends JPanel {
 
     // Decrement health, empty the rightmost filled heart, and trigger game over
     private void loseHealth() {
-        if (healthCount > 0) {
-            healthCount--;
-            // hearts index healthCount is the rightmost still-filled heart
-            if (healthCount < hearts.size()) {
-                hearts.get(healthCount).setEmpty(true);
-            }
-        }
-        if (healthCount <= 0) {
-            gameOver = true;
+        int emptied = healthState.loseHealth();
+        // The returned index is the rightmost still-filled heart, if any
+        if (emptied >= 0 && emptied < hearts.size()) {
+            hearts.get(emptied).setEmpty(true);
         }
     }
 
@@ -381,6 +418,11 @@ class GamePanel extends JPanel {
                 drawStartScreen(g2);
             }
             drawRules(g2);
+            return;
+        }
+        // Scores overlay
+        if (showingScores) {
+            drawScores(g2);
             return;
         }
         // Start screen
@@ -407,7 +449,7 @@ class GamePanel extends JPanel {
         }
 
         // Draw the game-over overlay if the player is out of health
-        if (gameOver) {
+        if (healthState.isGameOver()) {
             drawGameOver(g2);
         }
 
@@ -417,12 +459,13 @@ class GamePanel extends JPanel {
         }
     }
 
-    // Draws the centered white "game over" box and a continue button
+    // Draws the centered white "game over" box with "Continue" and
+    // "Return to Menu" buttons
     private void drawGameOver(Graphics2D g2) {
         int panelW = getWidth();
         int panelH = getHeight();
         int boxW = 320;
-        int boxH = 180;
+        int boxH = 210;
         int boxX = (panelW - boxW) / 2;
         int boxY = (panelH - boxH) / 2;
 
@@ -437,17 +480,17 @@ class GamePanel extends JPanel {
         FontMetrics fm = g2.getFontMetrics();
         String title = "Game Over";
         int titleX = boxX + (boxW - fm.stringWidth(title)) / 2;
-        int titleY = boxY + 60;
+        int titleY = boxY + 55;
         g2.drawString(title, titleX, titleY);
 
-        // Continue button centered near the bottom of the box
+        // Continue button centered below the title
         String label = "Continue";
         g2.setFont(new Font("SansSerif", Font.PLAIN, 20));
         FontMetrics bfm = g2.getFontMetrics();
         int btnW = bfm.stringWidth(label) + 40;
         int btnH = 36;
         int btnX = boxX + (boxW - btnW) / 2;
-        int btnY = boxY + boxH - btnH - 25;
+        int btnY = boxY + 80;
         continueButton = new Rectangle(btnX, btnY, btnW, btnH);
 
         g2.setColor(new Color(230, 230, 230));
@@ -457,6 +500,21 @@ class GamePanel extends JPanel {
         int labelX = btnX + (btnW - bfm.stringWidth(label)) / 2;
         int labelY = btnY + (btnH + bfm.getAscent() - bfm.getDescent()) / 2;
         g2.drawString(label, labelX, labelY);
+
+        // Return to Menu button centered below the Continue button
+        String menuLabel = "Return to Menu";
+        int menuW = bfm.stringWidth(menuLabel) + 40;
+        int menuX = boxX + (boxW - menuW) / 2;
+        int menuY = btnY + btnH + 12;
+        returnToMenuButton = new Rectangle(menuX, menuY, menuW, btnH);
+
+        g2.setColor(new Color(230, 230, 230));
+        g2.fillRect(menuX, menuY, menuW, btnH);
+        g2.setColor(Color.BLACK);
+        g2.drawRect(menuX, menuY, menuW, btnH);
+        int menuLabelX = menuX + (menuW - bfm.stringWidth(menuLabel)) / 2;
+        int menuLabelY = menuY + (btnH + bfm.getAscent() - bfm.getDescent()) / 2;
+        g2.drawString(menuLabel, menuLabelX, menuLabelY);
     }
 
     /*
@@ -505,6 +563,20 @@ class GamePanel extends JPanel {
         int labelX = btnX + (btnW - bfm.stringWidth(label)) / 2;
         int labelY = btnY + (btnH + bfm.getAscent() - bfm.getDescent()) / 2;
         g2.drawString(label, labelX, labelY);
+
+        // "Return to Menu" button centered below the primary button
+        String menuLabel = "Return to Menu";
+        int menuW = bfm.stringWidth(menuLabel) + 50;
+        int menuX = (panelW - menuW) / 2;
+        int menuY = btnY + btnH + 16;
+        returnToMenuButton = new Rectangle(menuX, menuY, menuW, btnH);
+
+        g2.setColor(new Color(120, 120, 120));
+        g2.fillRect(menuX, menuY, menuW, btnH);
+        g2.setColor(Color.WHITE);
+        int menuLabelX = menuX + (menuW - bfm.stringWidth(menuLabel)) / 2;
+        int menuLabelY = menuY + (btnH + bfm.getAscent() - bfm.getDescent()) / 2;
+        g2.drawString(menuLabel, menuLabelX, menuLabelY);
     }
 
     /*
@@ -532,6 +604,9 @@ class GamePanel extends JPanel {
     private void drawStartScreen(Graphics2D g2) {
         int panelW = getWidth();
         int panelH = getHeight();
+        int startH = 56;
+        int howH = 48;
+        int scoreH = 48;
 
         // Beach-themed background matching level 1
         g2.setColor(Color.decode("#9adbdf"));
@@ -571,7 +646,6 @@ class GamePanel extends JPanel {
 
         // "Start" button (green)
         int startW = 220;
-        int startH = 56;
         int startTop = panelH / 2;
         drawButton(g2, "Start", panelW / 2, startTop, startW, startH,
                 new Color(60, 140, 60), Color.WHITE, new Font("SansSerif", Font.BOLD, 26));
@@ -579,11 +653,17 @@ class GamePanel extends JPanel {
 
         // "How to Play" button (neutral gray)
         int howW = 220;
-        int howH = 48;
         int howTop = startTop + startH + 28;
         drawButton(g2, "How to Play", panelW / 2, howTop, howW, howH,
                 new Color(120, 120, 120), Color.WHITE, new Font("SansSerif", Font.BOLD, 22));
         howToPlayButton = new Rectangle(panelW / 2 - howW / 2, howTop, howW, howH);
+
+        // "Scores" button (neutral gray)
+        int scoreW = 220;
+        int scoreTop = howTop + howH + 28;
+        drawButton(g2, "Scores", panelW / 2, scoreTop, scoreW, scoreH,
+                new Color(120, 120, 120), Color.WHITE, new Font("SansSerif", Font.BOLD, 22));
+        scoresButton = new Rectangle(panelW / 2 - scoreW / 2, scoreTop, scoreW, scoreH);
     }
 
     /*
@@ -685,6 +765,71 @@ class GamePanel extends JPanel {
         g2.fillOval(x + w / 6, y + h / 2, w / 3, h / 2);
         g2.fillOval(x + w / 3, y + h / 2 - 40, w / 2, h / 2 + 50);
         g2.fillOval(x + 2 * w / 3, y + h / 2, w / 3, h / 2);
+    }
+
+    private void drawScores(Graphics2D g2) {
+        int panelW = getWidth();
+        int panelH = getHeight();
+
+        // Full-screen white background
+        g2.setColor(Color.WHITE);
+        g2.fillRect(0, 0, panelW, panelH);
+
+        // Title
+        g2.setColor(Color.BLACK);
+        g2.setFont(new Font("SansSerif", Font.BOLD, 36));
+        FontMetrics tm = g2.getFontMetrics();
+        String title = "Scores";
+        int titleX = (panelW - tm.stringWidth(title)) / 2;
+        int titleY = 50;
+        g2.drawString(title, titleX, titleY);
+
+        // Column layout: initials (left), fry count (center), timestamp (right)
+        int colInitials = 120;
+        int colFry = panelW / 2;
+        int colTime = panelW - 120;
+
+        // Header row
+        g2.setFont(new Font("SansSerif", Font.BOLD, 22));
+        FontMetrics hfm = g2.getFontMetrics();
+        int y = 130;
+        g2.drawString("Initials", colInitials, y);
+        g2.drawString("Fries", colFry - hfm.stringWidth("Fries") / 2, y);
+        g2.drawString("Timestamp", colTime - hfm.stringWidth("Timestamp"), y);
+        y += 40;
+
+        // Data rows
+        g2.setFont(new Font("SansSerif", Font.PLAIN, 22));
+        g2.setColor(new Color(60, 60, 60));
+        FontMetrics dfm = g2.getFontMetrics();
+        List<Score> topScores = ScoreManager.getTopScores();
+        if (topScores.isEmpty()) {
+            g2.setFont(new Font("SansSerif", Font.ITALIC, 20));
+            FontMetrics em = g2.getFontMetrics();
+            String empty = "No scores yet. Play and win to set one!";
+            g2.drawString(empty, (panelW - em.stringWidth(empty)) / 2, y + 60);
+        } else {
+            for (Score s : topScores) {
+                g2.drawString(s.getInitials(), colInitials, y);
+                String fryText = String.valueOf(s.getFryCount());
+                g2.drawString(fryText, colFry - dfm.stringWidth(fryText) / 2, y);
+                g2.drawString(s.getTimestamp(), colTime - dfm.stringWidth(s.getTimestamp()), y);
+                y += dfm.getHeight() + 18;
+            }
+        }
+        g2.setColor(Color.BLACK);
+
+        // Back button
+        String label = "Back";
+        g2.setFont(new Font("SansSerif", Font.BOLD, 20));
+        FontMetrics bfm = g2.getFontMetrics();
+        int btnW = bfm.stringWidth(label) + 50;
+        int btnH = 40;
+        int btnX = (panelW - btnW) / 2;
+        int btnY = panelH - 80;
+        drawButton(g2, label, panelW / 2, btnY, btnW, btnH,
+                new Color(120, 120, 120), Color.WHITE, new Font("SansSerif", Font.BOLD, 20));
+        backButton = new Rectangle(btnX, btnY, btnW, btnH);
     }
 
     // Return the current fry count from the score counter (0 if not initialized)

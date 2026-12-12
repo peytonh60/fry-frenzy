@@ -41,11 +41,10 @@ class FryCounterSprite implements Sprite {
     // stays anchored in the top-right corner regardless of window width
     private final int marginX;
     private final int screenY;
-    // Current number of fries collected
-    private int count = 0;
-    // Score carried over from previous levels; reset returns to this base so a
-    // mid-level retry does not lose the totals from earlier levels
-    private final int baseCount;
+    // The headless scoring rules: seeded with the score carried over from
+    // previous levels; reset returns to that base so a mid-level retry does not
+    // lose the totals from earlier levels
+    private final ScoreCounter counter;
     // Counts draw calls while the shake animation is playing
     private int shakeTick = 0;
     // True while the icon is mid-shake
@@ -60,8 +59,7 @@ class FryCounterSprite implements Sprite {
     public FryCounterSprite(String filename, int marginX, int screenY, int startCount) {
         this.marginX = marginX;
         this.screenY = screenY;
-        this.count = startCount;
-        this.baseCount = startCount;
+        this.counter = new ScoreCounter(startCount);
         if (iconImage == null) {
             try {
                 iconImage = ImageIO.read(new File(filename));
@@ -73,20 +71,20 @@ class FryCounterSprite implements Sprite {
 
     // Add one to the total and start the shake feedback
     public void increment() {
-        count++;
+        counter.increment();
         shaking = true;
         shakeTick = 0;
     }
 
     // Current number of collected fries
     public int getCount() {
-        return count;
+        return counter.getCount();
     }
 
     // Return the total to the carried-over base and stop any running shake
     // (used when the same level is replayed after a game over)
     public void reset() {
-        count = baseCount;
+        counter.reset();
         shaking = false;
         shakeTick = 0;
     }
@@ -117,7 +115,7 @@ class FryCounterSprite implements Sprite {
         }
 
         // Anchor the whole cluster (icon + number) to the right edge
-        String label = String.valueOf(count);
+        String label = String.valueOf(counter.getCount());
         g.setFont(new Font("SansSerif", Font.BOLD, 24));
         FontMetrics fm = g.getFontMetrics();
         int labelW = fm.stringWidth(label);

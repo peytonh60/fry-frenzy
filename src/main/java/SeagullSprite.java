@@ -22,16 +22,12 @@ class SeagullSprite implements Sprite {
 
     // Total number of wing-flap animation frames
     private static final int FRAME_COUNT = 8;
-    // Downward acceleration added to the vertical velocity every frame
-    private static final double GRAVITY = 3;
-    // Maximum downward speed (terminal falling speed) in pixels per frame
-    private static final double MAX_FALL_SPEED = 20;
-    // Upward velocity given to the gull when it flaps (negative y is up).
-    // With GRAVITY above, this produces a jump roughly FLAP_BOOST pixels tall.
-    private static final double FLAP_IMPULSE = 30;
     // Pixels the collision rectangle is inset from each edge of the sprite, so
     // the transparent border baked into the PNGs is not counted as a hit.
     private static final int COLLISION_MARGIN = 40;
+    // Ceiling / floor used to keep the gull on screen (logical canvas is 800x600)
+    private static final double CEILING = -50;
+    private static final double FLOOR = 600 - 160 + 25;
     // The rectangle the sprite was last drawn into (screen coordinates)
     private Rectangle lastBounds;
 
@@ -45,8 +41,8 @@ class SeagullSprite implements Sprite {
     // x y coordinate
     private double x;
     private double y;
-    // Current vertical velocity (positive is downward on screen)
-    private double velocityY = 0;
+    // The headless movement rules (flap / gravity / terminal / floor)
+    private final PlayerPhysics physics;
 
     /*
      * SeagullSprite constructor - takes the directory containing the frame
@@ -56,6 +52,7 @@ class SeagullSprite implements Sprite {
     public SeagullSprite(String frameDirectory, int x, int y) {
         this.x = x;
         this.y = y;
+        this.physics = new PlayerPhysics(y);
         for (int i = 0; i < FRAME_COUNT; i++) {
             try {
                 frames[i] = ImageIO.read(new File(frameDirectory + "/seagull_" + i + ".png"));
@@ -71,7 +68,7 @@ class SeagullSprite implements Sprite {
      * smooth jump arc. It also (re)starts the wing-flap animation.
      */
     public void flap() {
-        this.velocityY = -FLAP_IMPULSE;
+        this.physics.flap();
         this.flapping = true;
         this.frameIndex = 0;
     }
@@ -83,7 +80,7 @@ class SeagullSprite implements Sprite {
     public void reset(int x, int y) {
         this.x = x;
         this.y = y;
-        this.velocityY = 0;
+        this.physics.reset(y);
         this.flapping = false;
         this.frameIndex = 0;
     }
@@ -97,28 +94,14 @@ class SeagullSprite implements Sprite {
      */
     @Override
     public void draw(Graphics2D g, double xx, double yy, int frameW, int frameH) {
-        // Apply gravity, but cap the downward speed so a resting gull drifts
-        // down at a steady terminal rate rather than accelerating forever.
-        this.velocityY = Math.min(this.velocityY + GRAVITY, MAX_FALL_SPEED);
-
-        // Integrate velocity into position (smooth, continuous motion)
-        this.y += this.velocityY;
+        // Advance the headless movement rules for one tick: gravity (capped at
+        // terminal speed), integration, and the ceiling/floor clamps.
+        this.physics.tick(CEILING, FLOOR);
+        this.y = this.physics.getY();
 
         BufferedImage current = frames[this.frameIndex];
         int imgW = current.getWidth();
         int imgH = current.getHeight();
-
-        // Keep the gull on screen vertically. At the bottom edge it comes to
-        // rest; at the top edge its upward motion is cancelled.
-        if (this.y > frameH - imgH + 25) {
-            this.y = frameH - imgH + 25;
-            this.velocityY = 0;
-        } else if (this.y < -50) {
-            this.y = -50;
-            if (this.velocityY < 0) {
-                this.velocityY = 0;
-            }
-        }
 
         // Keep the gull on screen horizontally as well
         if (this.x < 0) {

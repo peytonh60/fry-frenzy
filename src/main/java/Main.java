@@ -121,6 +121,10 @@ public class Main {
             JFrame frame = new JFrame("Fry Frenzy");
 
             GamePanel panel = new GamePanel(Color.decode("#9adbdf"), Color.decode("#fff4ab"));
+            // Lock the game to a fixed 4:3 logical canvas (800x600) so the level
+            // layout — ground at y = 550, seagull at y = 200, etc. — renders
+            // exactly as designed, independent of window decorations.
+            panel.setPreferredSize(new Dimension(800, 600));
 
             // Listen for the space bar on the game panel to trigger a flap
             panel.addKeyListener(new KeyAdapter() {
@@ -132,11 +136,15 @@ public class Main {
                 }
             });
 
-            // Set up the frame parameters and make visible
+            // Set up the frame parameters and make visible. pack() sizes the
+            // window so its *content area* matches the panel's 800x600 preferred
+            // size (a true 4:3 canvas), and disabling resize keeps the aspect
+            // ratio fixed for the lifetime of the game.
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setSize(800, 600);
-            frame.setLocationRelativeTo(null);
             frame.add(panel);
+            frame.pack();
+            frame.setResizable(false);
+            frame.setLocationRelativeTo(null);
             frame.setVisible(true);
 
             // Show the start screen first; the level only launches when the
@@ -150,11 +158,33 @@ public class Main {
                 panel.showRules(false);
                 panel.showStartScreen(true);
             });
+            // "Return to Menu" on the game-over and victory overlays: stop the
+            // running level timer, then show the start screen. On victory the
+            // player is first prompted for initials so the final score can be
+            // recorded before returning.
+            panel.setOnReturnToMenu(() -> {
+                if (currentGameTimer != null) {
+                    currentGameTimer.stop();
+                }
+                if (panel.isVictory()) {
+                    String input = JOptionPane.showInputDialog(
+                            panel, "Enter your initials (3 letters):",
+                            "Victory!", JOptionPane.PLAIN_MESSAGE);
+                    if (input != null && !input.trim().isEmpty()) {
+                        String initials = input.trim().substring(0, Math.min(3, input.trim().length())).toUpperCase();
+                        ScoreManager.addScore(initials, carriedScore);
+                    }
+                }
+                carriedScore = 0;
+                panel.showStartScreen(true);
+            });
         });
     }
 
     // Mutable reference so the key listener can flap the current seagull
     private static SeagullSprite currentSeagull;
+    // The currently running level timer (stopped when returning to the menu)
+    private static Timer currentGameTimer;
 
     /*
      * Builds and launches the specified level number. Clears the panel, sets the
@@ -319,6 +349,14 @@ public class Main {
         // restarts the whole game from level 1.
         panel.setOnNextLevel(() -> {
             if (level >= TOTAL_LEVELS) {
+                // Prompt for initials and save the score
+                String input = JOptionPane.showInputDialog(
+                        panel, "Enter your initials (3 letters):",
+                        "Game Over", JOptionPane.PLAIN_MESSAGE);
+                if (input != null && !input.trim().isEmpty()) {
+                    String initials = input.trim().substring(0, Math.min(3, input.trim().length())).toUpperCase();
+                    ScoreManager.addScore(initials, carriedScore);
+                }
                 carriedScore = 0;
                 buildLevel(panel, 1);
             } else {
@@ -327,7 +365,7 @@ public class Main {
         });
 
         // Game loop: advance the camera and shift world sprites left
-        Timer gameTimer = new Timer(16, e -> {
+        currentGameTimer = new Timer(16, e -> {
             long now = System.currentTimeMillis();
             long delta = now - lastTick[0];
             lastTick[0] = now;
@@ -361,6 +399,6 @@ public class Main {
                 crows.get(i).setX(crowWorldX.get(i) - camera[0]);
             }
         });
-        gameTimer.start();
+        currentGameTimer.start();
     }
 }
